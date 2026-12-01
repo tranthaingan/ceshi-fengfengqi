@@ -4,7 +4,7 @@
    原生预设列表里的分组、⋯ 菜单、未连接🔗 等功能也随之生效。 */
 
 const PST_EXT = 'fengfengqi';
-const PST_DEFAULTS = { enabled: true, autoUpdate: true, notify: true, skipSha: '', aiEnabled: false, aiProfile: '', fillPrompt: '', stitchPrompt: '', varTpls: null };
+const PST_DEFAULTS = { enabled: true, autoUpdate: true, notify: true, skipSha: '', aiEnabled: false, aiProfile: '', aiCustom: null, fillPrompt: '', stitchPrompt: '', varTpls: null };
 
 function pstStart() {
   'use strict';
@@ -14,7 +14,7 @@ function pstStart() {
   /* =========================================================
      0. 小工具
      ========================================================= */
-  var VER = 'v2.42';
+  var VER = 'v2.43';
   var PAL = ['#7aa2ff', '#4fd1a5', '#ffb454', '#ff7a90', '#c58bff', '#4fd1e8', '#e6d35a', '#ff8f5a'];   /* 分组颜色：每个组一种，方便一眼区分 */
   var MEM = {};   /* 浏览器不让存时的内存兜底 */
   function lsGet(k, d) { try { var v = P.localStorage.getItem('pst_' + k); return v == null ? (k in MEM ? MEM[k] : d) : JSON.parse(v); } catch (e) { return k in MEM ? MEM[k] : d; } }
@@ -219,33 +219,60 @@ function pstStart() {
     } catch (e) {}
   }
   function themeBtn() { return h('button', { class: 'pst-ib', text: '⚙️', title: '设置', onclick: themeDialog }); }
-  function themeDialog() {
-    var box = h('div', { style: 'display:flex;flex-direction:column;gap:10px;max-height:64vh;overflow-y:auto;overscroll-behavior:contain' });
+  var THEME_OPEN = { look: true, native: false, ai: false, vars: false };
+  function setRow(label, on, fn) {
+    return h('button', { class: 'pst-pi sq' + (on ? ' on' : ''), style: 'min-height:48px;padding:10px 14px;border-width:1px', onclick: fn }, [h('span', { class: 'ck', text: on ? '✓' : '' }), h('span', { class: 'nm', text: label })]);
+  }
+  function setNote(text) { return h('div', { class: 'pst-pn', style: 'padding:0', text: text }); }
+  function lookSection() {
+    var wrap = h('div', { style: 'display:flex;flex-direction:column;gap:10px' });
     function draw() {
-      var keepTop = box.scrollTop;
-      box.innerHTML = '';
-      var fol = followTheme();
-      box.appendChild(h('button', { class: 'pst-pi sq' + (fol ? ' on' : ''), onclick: function () { lsSet('follow', !followTheme()); applyTheme(); draw(); } },
-        [h('span', { class: 'ck', text: fol ? '✓' : '' }), h('span', { class: 'nm', text: '跟随酒馆美化' })]));
+      wrap.innerHTML = '';
+      var fol = followTheme(), gc = lsGet('gcolor', false) === true;
+      wrap.appendChild(setRow('跟随酒馆美化', fol, function () { lsSet('follow', !followTheme()); applyTheme(); draw(); }));
+      wrap.appendChild(setNote(fol ? '现在跟随酒馆当前的美化配色。如果酒馆美化让字看不清，把上面的勾去掉，就会换回默认配色。' : '现在用默认配色，可以选夜间或日间。'));
       var role = h('div', { class: 'pst-role', style: fol ? 'opacity:.4;pointer-events:none' : '' });
       [['night', '🌙 夜间'], ['day', '☀️ 日间']].forEach(function (t) {
         role.appendChild(h('button', { class: !fol && curTheme() === t[0] ? 'on' : '', text: t[1], onclick: function () { lsSet('theme', t[0]); applyTheme(); draw(); } }));
       });
-      box.appendChild(role);
-      var gc = lsGet('gcolor', false) === true;
-      box.appendChild(h('button', { class: 'pst-pi sq' + (gc ? ' on' : ''), onclick: function () { lsSet('gcolor', !(lsGet('gcolor', false) === true)); applyTheme(); draw(); } },
-        [h('span', { class: 'ck', text: gc ? '✓' : '' }), h('span', { class: 'nm', text: '分组用多种颜色区分（花哨）' })]));
-      box.appendChild(h('div', { class: 'pst-pn', style: 'padding:0;margin-top:-4px', text: gc ? '现在每个分组一种颜色。' : '现在是简洁样式：所有分组同一种颜色，底色不透明。' }));
-      var tg = tgOn();
-      box.appendChild(h('button', { class: 'pst-pi sq' + (tg ? ' on' : ''), onclick: function () { lsSet('tg', !tgOn()); if (tgOn()) tgApply(true); else tgClear(); draw(); } },
-        [h('span', { class: 'ck', text: tg ? '✓' : '' }), h('span', { class: 'nm', text: '在酒馆原生界面使用分组功能' })]));
-      box.appendChild(h('div', { class: 'pst-pn', style: 'padding:0', text: fol ? '现在跟随酒馆当前的美化配色。如果酒馆美化让字看不清，把上面的勾去掉，就会换回默认配色。' : '现在用默认配色（不跟随酒馆美化），可以选夜间或日间。' }));
+      wrap.appendChild(role);
+      wrap.appendChild(setRow('分组用多种颜色区分（花哨）', gc, function () { lsSet('gcolor', !(lsGet('gcolor', false) === true)); applyTheme(); draw(); }));
+      wrap.appendChild(setNote(gc ? '现在每个分组一种颜色。' : '现在是简洁样式：所有分组同一种颜色，底色不透明。'));
     }
-    var extra = h('div', { style: 'display:flex;flex-direction:column;gap:10px' }, [
-      h('div', { style: 'font-weight:700;margin-top:10px', text: '变量模板' }), varTplSection(),
-      h('div', { style: 'font-weight:700;margin-top:10px', text: 'AI 小助手' }), aiSettingsSection()
-    ]);
-    var draw0 = draw; draw = function () { var t = box.scrollTop; draw0(); box.appendChild(extra); box.scrollTop = t; };
+    draw();
+    return wrap;
+  }
+  function nativeSection() {
+    var wrap = h('div', { style: 'display:flex;flex-direction:column;gap:10px' });
+    function draw() {
+      wrap.innerHTML = '';
+      var tg = tgOn();
+      wrap.appendChild(setRow('在酒馆原生界面使用分组功能', tg, function () { lsSet('tg', !tgOn()); if (tgOn()) tgApply(true); else tgClear(); draw(); }));
+      wrap.appendChild(setNote('开启后，酒馆自己的预设页里也会出现分组标题、折叠和总开关。关闭会立刻收起，酒馆恢复原样。'));
+    }
+    draw();
+    return wrap;
+  }
+  function themeDialog() {
+    var box = h('div', { style: 'display:flex;flex-direction:column;gap:12px;max-height:68vh;overflow-y:auto;overscroll-behavior:contain' });
+    function card(key, icon, title, sub, build) {
+      var open = !!THEME_OPEN[key];
+      var head = h('button', { style: 'width:100%;justify-content:flex-start;gap:12px;padding:14px 16px;min-height:60px;text-align:left', onclick: function () { THEME_OPEN[key] = !THEME_OPEN[key]; draw(); } }, [
+        h('span', { style: 'font-size:22px;flex:none', text: icon }),
+        h('span', { style: 'flex:1;min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:2px' }, [h('span', { style: 'font-size:16px;font-weight:700', text: title }), h('span', { style: 'font-size:12px;color:var(--dim);font-weight:400', text: sub })]),
+        h('span', { style: 'font-size:14px;color:var(--dim);flex:none', text: open ? '∧' : '∨' })]);
+      var kids = [head];
+      if (open) kids.push(h('div', { style: 'padding:12px 14px 16px;border-top:1px solid var(--bd)' }, [build()]));
+      return h('div', { style: 'border:1px solid var(--bd);border-radius:14px;background:var(--card);overflow:hidden;flex:none' }, kids);
+    }
+    function draw() {
+      var t = box.scrollTop; box.innerHTML = '';
+      box.appendChild(card('look', '🎨', '外观', '配色、分组颜色', lookSection));
+      box.appendChild(card('native', '🧷', '酒馆原生界面', '在酒馆自己的预设页里用分组', nativeSection));
+      box.appendChild(card('ai', '🤖', 'AI 小助手', '开关、API、提示词', aiSettingsSection));
+      box.appendChild(card('vars', '🧩', '变量模板', '条目「变量」选择器里的自定义模板', varTplSection));
+      box.scrollTop = t;
+    }
     draw();
     dialog('设置', '', [{ text: '好', primary: true }], box);
   }
@@ -1126,7 +1153,7 @@ function pstStart() {
     } else {
       item('放回列表末尾', function () { pushUndo(); S.unused = S.unused.filter(function (x) { return x !== it; }); it.en = true; it.g = S.used.length ? (S.used[S.used.length - 1].g || null) : null; S.used.push(it); markDirty(); menu.remove(); render(); flash(it.p.identifier); });
     }
-    if (!it.p.marker) item(isShield(it) ? '取消屏蔽（让 AI 能看到内容）' : '屏蔽（AI 只能看到标题）', function () { setShield(it, !isShield(it)); menu.remove(); render(); toast(isShield(it) ? '已屏蔽：AI 只能看到这条的标题' : '已取消屏蔽'); });
+    if (!it.p.marker && S.mode !== 'edit') item(isShield(it) ? '取消屏蔽（让 AI 能看到内容）' : '屏蔽（AI 只能看到标题）', function () { setShield(it, !isShield(it)); menu.remove(); render(); toast(isShield(it) ? '已屏蔽：AI 只能看到这条的标题' : '已取消屏蔽'); });
     if (it.ai && AIR.before) item('↩ 撤销整次 AI 推荐缝入', function () { menu.remove(); aiUndoAll(); });
     item('删除', del, 'rd'); delBtn = menu.lastChild;
     ROOT.appendChild(menu);
@@ -2839,35 +2866,51 @@ function pstStart() {
   }
   function aiSettingsSection() {
     var wrap = h('div', { style: 'display:flex;flex-direction:column;gap:10px' }), outTxt = '', prompts = aiPromptSection();
+    function label(t) { return h('div', { style: 'font-weight:600;font-size:14px;margin-top:2px', text: t }); }
     function draw() {
       wrap.innerHTML = '';
-      var on = aiOn();
-      wrap.appendChild(h('button', { class: 'pst-pi sq' + (on ? ' on' : ''), onclick: function () {
+      var on = aiOn(), st = pstSettings();
+      wrap.appendChild(setRow('启用 AI 小助手', on, function () {
         pstSettings().aiEnabled = !aiOn(); pstSave();
         try { if (P.__pstAiRefresh) P.__pstAiRefresh(); } catch (e) {}
         draw();
-      } }, [h('span', { class: 'ck', text: on ? '✓' : '' }), h('span', { class: 'nm', text: '启用 AI 小助手' })]));
-      wrap.appendChild(h('div', { class: 'pst-pn', style: 'padding:0', text: '默认关闭。开启后才能用「AI帮填」「AI推荐缝合」和悬浮对话窗口。你主动使用时，相关条目内容会发给下面所选 API 连接对应的模型服务商；每一步改动都要你确认，都能撤销。' }));
-      wrap.appendChild(h('div', { style: 'font-weight:600', text: '小助手使用的 API 连接' }));
-      var sel = h('select', { style: 'width:100%;height:44px;padding:0 12px;border-radius:10px;border:2px solid var(--bd2);font-size:15px' });
-      var ps = pstAiProfiles(), cur = pstSettings().aiProfile || '', ctx = stCtx();
+      }));
+      wrap.appendChild(setNote('默认关闭。开启后才能用「AI帮填」「AI推荐缝合」和悬浮对话窗口。你主动使用时，相关条目内容会发给下面所选 API 对应的模型服务商；每一步改动都要你确认，都能撤销。'));
+      wrap.appendChild(label('API'));
+      var sel = h('select', { style: 'width:100%;height:44px;padding:0 12px;border-radius:10px;border:1px solid var(--bd2);background:var(--bg);color:var(--tx);font-size:15px' });
+      var ps = pstAiProfiles(), cur = st.aiProfile || '', ctx = stCtx();
       sel.appendChild(h('option', { value: '', text: '跟随酒馆当前连接' }));
       ps.forEach(function (p) { sel.appendChild(h('option', { value: p.id, text: (p.name || p.id) + (p.model ? ' · ' + p.model : '') })); });
-      sel.value = ps.some(function (p) { return p.id === cur; }) ? cur : '';
-      sel.addEventListener('change', function () { pstSettings().aiProfile = sel.value; pstSave(); });
+      sel.appendChild(h('option', { value: '__custom__', text: '✏️ 自定义 OpenAI 兼容地址…' }));
+      sel.value = (cur === '__custom__' || ps.some(function (p) { return p.id === cur; })) ? cur : '';
+      sel.addEventListener('change', function () { pstSettings().aiProfile = sel.value; pstSave(); outTxt = ''; draw(); });
       wrap.appendChild(sel);
-      var hint = !(ctx && ctx.ConnectionManagerRequestService) ? '⚠ 没有找到酒馆的「连接管理器」：请升级酒馆，并在扩展里启用 Connection Profiles（连接配置）。'
-        : (!ps.length ? '还没有保存的连接配置：去酒馆「API 连接」点保存图标存一个（比如 flash 模型），再回来选。' : '可以和酒馆当前聊天用的不同，比如这里选一个便宜的 flash 模型。');
-      wrap.appendChild(h('div', { class: 'pst-pn', style: 'padding:0', text: hint }));
-      var out = h('div', { class: 'pst-pn', style: 'padding:0;word-break:break-all', text: outTxt });
-      wrap.appendChild(h('button', { class: 'pst-gb', text: '测试连接', onclick: async function () {
+      if (sel.value === '__custom__') {
+        var c = st.aiCustom || {};
+        function inp(ph, key, type) {
+          var i = h('input', { class: 'pst-in', type: type || 'text', placeholder: ph, style: 'width:100%;flex:none;height:42px;border:1px solid var(--bd2);border-radius:10px;padding:0 12px;background:var(--bg)', autocomplete: 'off' });
+          i.value = c[key] || '';
+          i.addEventListener('input', function () { var o = pstSettings().aiCustom || {}; o[key] = i.value; pstSettings().aiCustom = o; pstSave(); });
+          return i;
+        }
+        wrap.appendChild(inp('地址，例如 https://api.xxx.com/v1', 'url'));
+        wrap.appendChild(inp('密钥（API Key，没有可留空）', 'key', 'password'));
+        wrap.appendChild(inp('模型名，例如 gemini-3.7-flash', 'model'));
+        wrap.appendChild(setNote('地址写到 /v1 为止（后面的 /chat/completions 会自动补）。密钥存在酒馆的扩展设置里（你自己的服务器上），请求经酒馆后端转发，不会被浏览器跨域拦。'));
+      } else {
+        wrap.appendChild(setNote(!ps.length ? '还没有保存的连接配置：去酒馆「API 连接」点保存图标存一个（比如 flash 模型），再回来选。' : '已读取到酒馆里的 ' + ps.length + ' 个连接配置。可以和酒馆当前聊天用的不同，比如这里选一个便宜的 flash 模型。'));
+      }
+      wrap.appendChild(setNote('现在会用：' + pstAiDescribe()));
+      var out = h('div', { class: 'pst-pn', style: 'padding:0;word-break:break-all;white-space:pre-wrap', text: outTxt });
+      wrap.appendChild(h('button', { class: 'pst-gb', style: 'height:32px;padding:0 14px;font-size:13px;align-self:flex-start', text: '测试连接', onclick: async function () {
         out.textContent = '测试中…';
-        try { var t = await pstCallAI([{ role: 'user', content: '请只回复两个字母：OK' }], 64); outTxt = '✓ 连接正常，模型回复：' + t.trim().slice(0, 60); }
+        try { var t = await pstCallAI([{ role: 'user', content: '请只回复两个字母：OK' }], 64); outTxt = '✓ 连接正常（走的是：' + (pstCallAI.last || '') + '）\n模型回复：' + t.trim().slice(0, 60); }
         catch (e) { outTxt = '✗ ' + (e && e.message || e); }
         out.textContent = outTxt;
       } }));
       wrap.appendChild(out);
-      wrap.appendChild(h('div', { style: 'font-weight:600;margin-top:4px', text: '提示词' }));
+      wrap.appendChild(h('div', { style: 'height:1px;background:var(--bd);margin:6px 0' }));
+      wrap.appendChild(label('提示词'));
       wrap.appendChild(prompts);
     }
     draw();
@@ -3680,31 +3723,123 @@ const PST_STITCH_TASK_CHECK = [
   'after 是你建议改放到的主体预设条目编号（放在它下面；0 表示最顶部），编号以用户消息里的目录为准。'
 ].join('\n');
 
+/* ---------- AI 小助手：怎么发请求 ----------
+   三种来源（缝缝器 ⚙️ 设置 → AI 小助手 → API 里选）：
+   ① 跟随酒馆当前连接   ② 酒馆里已保存的连接配置   ③ 自定义 OpenAI 兼容地址（地址 / 密钥 / 模型自己填）
+   每种来源都有几条“后备路径”：前一条失败（比如酒馆自带接口报 required field）会自动换下一条，
+   全部失败时，把每一条的失败原因都列出来，方便截图排查。 */
+const AI_SRC_MAP = { openai: 'openai', claude: 'claude', google: 'makersuite', makersuite: 'makersuite', vertexai: 'vertexai', openrouter: 'openrouter', custom: 'custom', ai21: 'ai21', mistralai: 'mistralai', cohere: 'cohere', perplexity: 'perplexity', groq: 'groq', deepseek: 'deepseek', xai: 'xai', nanogpt: 'nanogpt', aimlapi: 'aimlapi', moonshot: 'moonshot', fireworks: 'fireworks', pollinations: 'pollinations', electronhub: 'electronhub', cometapi: 'cometapi', azure_openai: 'azure_openai', zai: 'zai' };
+const AI_MODEL_KEY = { openai: 'openai_model', claude: 'claude_model', makersuite: 'google_model', vertexai: 'vertexai_model', openrouter: 'openrouter_model', ai21: 'ai21_model', mistralai: 'mistralai_model', cohere: 'cohere_model', perplexity: 'perplexity_model', groq: 'groq_model', custom: 'custom_model', deepseek: 'deepseek_model', xai: 'xai_model', nanogpt: 'nanogpt_model', aimlapi: 'aimlapi_model', moonshot: 'moonshot_model', fireworks: 'fireworks_model', pollinations: 'pollinations_model', electronhub: 'electronhub_model', cometapi: 'cometapi_model', azure_openai: 'azure_openai_model', zai: 'zai_model' };
+
 function pstAiProfiles() {
   const ctx = pstCtx(), cm = ctx && ctx.extensionSettings && ctx.extensionSettings.connectionManager;
   return cm && Array.isArray(cm.profiles) ? cm.profiles : [];
 }
+/* 现在选的是哪个来源：给设置界面和报错用，能直接看出“到底读到了什么” */
+function pstAiDescribe() {
+  const ctx = pstCtx(), st = pstSettings(), sel = st.aiProfile || '';
+  if (sel === '__custom__') { const c = st.aiCustom || {}; return '自定义地址：' + (c.url || '（还没填）') + '｜模型：' + (c.model || '（还没填）'); }
+  if (sel) {
+    const p = pstAiProfiles().filter(function (x) { return x.id === sel; })[0];
+    if (p) return '连接配置「' + (p.name || p.id) + '」：' + ['API ' + (p.api || '？'), '模型 ' + (p.model || '（沿用）'), '地址 ' + (p['api-url'] || '（该 API 自带）'), p.preset ? '预设 ' + p.preset : ''].filter(Boolean).join('｜');
+  }
+  const o = (ctx && ctx.chatCompletionSettings) || {}, src = o.chat_completion_source || '', cm = ctx && ctx.extensionSettings && ctx.extensionSettings.connectionManager;
+  const sp = cm && cm.selectedProfile ? pstAiProfiles().filter(function (x) { return x.id === cm.selectedProfile; })[0] : null;
+  return '跟随酒馆当前连接：' + ['来源 ' + (src || '？'), '模型 ' + (o[AI_MODEL_KEY[src]] || '？'), src === 'custom' && o.custom_url ? '地址 ' + o.custom_url : '', sp ? '（酒馆当前选的连接配置：' + (sp.name || sp.id) + '）' : ''].filter(Boolean).join('｜');
+}
+function pstAiText(j) {
+  if (typeof j === 'string') return j;
+  if (!j || typeof j !== 'object') return '';
+  const c = j.choices && j.choices[0];
+  if (c) {
+    let t = c.message && c.message.content;
+    if (Array.isArray(t)) t = t.map(function (x) { return x && (x.text || '') || ''; }).join('');
+    if (typeof t === 'string' && t.trim()) return t;
+    if (typeof c.text === 'string' && c.text.trim()) return c.text;
+  }
+  if (Array.isArray(j.content)) { const s = j.content.map(function (x) { return x && x.text || ''; }).join(''); if (s.trim()) return s; }
+  const cd = j.candidates && j.candidates[0];
+  if (cd && cd.content && Array.isArray(cd.content.parts)) { const s2 = cd.content.parts.map(function (x) { return x && x.text || ''; }).join(''); if (s2.trim()) return s2; }
+  if (typeof j.output_text === 'string') return j.output_text;
+  if (typeof j.text === 'string') return j.text;
+  return '';
+}
+/* 走酒馆后端的聊天补全接口（和酒馆自己聊天用的是同一个口子，不会被浏览器跨域拦） */
+async function pstAiBackend(body, signal) {
+  const ctx = pstCtx();
+  const headers = (ctx && typeof ctx.getRequestHeaders === 'function') ? ctx.getRequestHeaders() : { 'Content-Type': 'application/json' };
+  const r = await fetch('/api/backends/chat-completions/generate', { method: 'POST', headers: headers, body: JSON.stringify(body), signal: signal });
+  const t = await r.text();
+  if (!r.ok) throw new Error('HTTP ' + r.status + ' ' + t.slice(0, 260));
+  let j; try { j = JSON.parse(t); } catch (e) { throw new Error('返回的不是 JSON：' + t.slice(0, 200)); }
+  if (j && j.error) throw new Error(typeof j.error === 'string' ? j.error : String((j.error && j.error.message) || JSON.stringify(j.error)).slice(0, 260));
+  return pstAiText(j);
+}
+function pstAiBodyFrom(src, model, url, proxy, post, messages, maxTokens) {
+  return { messages: messages, model: model, max_tokens: maxTokens || 2048, temperature: 1, stream: false, chat_completion_source: src,
+    custom_url: url || '', reverse_proxy: (proxy && proxy.url) || '', proxy_password: (proxy && proxy.password) || '',
+    custom_prompt_post_processing: post || '', prompt_post_processing: post || '' };
+}
 async function pstCallAI(messages, maxTokens, signal) {
   const ctx = pstCtx();
   if (!ctx) throw new Error('读不到酒馆环境');
-  const st = pstSettings(), cm = ctx.extensionSettings && ctx.extensionSettings.connectionManager;
-  let pid = st.aiProfile || '';
-  if (pid && !pstAiProfiles().some(function (p) { return p.id === pid; })) pid = '';   /* 选的配置被删了 → 回到“跟随当前” */
-  if (!pid && cm) pid = cm.selectedProfile || '';
-  const svc = ctx.ConnectionManagerRequestService;
-  let out;
-  if (pid && svc && typeof svc.sendRequest === 'function') {
-    out = await svc.sendRequest(pid, messages, maxTokens || 2048, { stream: false, signal: signal, extractData: true, includePreset: true, includeInstruct: true }, {});
-  } else if (!st.aiProfile && typeof ctx.generateRaw === 'function') {
-    out = await ctx.generateRaw({ prompt: messages, responseLength: maxTokens || 2048 });
-  } else if (!svc) {
-    throw new Error('这个酒馆没有找到「连接管理器」接口：请升级酒馆，并在扩展里启用「Connection Profiles（连接配置）」。');
-  } else {
-    throw new Error('没有可用的连接配置：请先在酒馆「API 连接」里保存一个配置，再到缝缝器设置里选择它。');
+  const st = pstSettings(), cm = ctx.extensionSettings && ctx.extensionSettings.connectionManager, svc = ctx.ConnectionManagerRequestService;
+  const proxies = (cm && Array.isArray(cm.proxies)) ? cm.proxies : [];
+  let sel = st.aiProfile || '';
+  if (sel && sel !== '__custom__' && !pstAiProfiles().some(function (p) { return p.id === sel; })) sel = '';   /* 选的配置被删了 → 回到“跟随当前” */
+  const tries = [];
+  function viaSend(pid, withPreset) {
+    return function () {
+      if (!svc || typeof svc.sendRequest !== 'function') throw new Error('酒馆没有开放连接管理器接口');
+      return svc.sendRequest(pid, messages, maxTokens || 2048, { stream: false, signal: signal, extractData: true, includePreset: withPreset, includeInstruct: withPreset }, {}).then(function (o) { return typeof o === 'string' ? o : (o && o.content) || ''; });
+    };
   }
-  const text = typeof out === 'string' ? out : (out && typeof out.content === 'string' ? out.content : '');
-  if (!text.trim()) throw new Error('模型没有返回内容（可能被拦截或超时），换个配置或稍后再试。');
-  return text;
+  if (sel === '__custom__') {
+    const c = st.aiCustom || {};
+    if (!c.url || !c.model) throw new Error('自定义地址还没填完整：地址和模型名都要填。');
+    const base = String(c.url).trim().replace(/\/+$/, '');
+    tries.push(['经酒馆后端转发', function () {
+      const b = pstAiBodyFrom('custom', String(c.model).trim(), base, null, '', messages, maxTokens);
+      b.custom_include_headers = c.key ? 'Authorization: Bearer ' + String(c.key).trim() : ''; b.custom_include_body = ''; b.custom_exclude_body = '';
+      return pstAiBackend(b, signal);
+    }]);
+    tries.push(['浏览器直连（可能被跨域拦）', async function () {
+      const r = await fetch(base + '/chat/completions', { method: 'POST', signal: signal, headers: Object.assign({ 'Content-Type': 'application/json' }, c.key ? { Authorization: 'Bearer ' + String(c.key).trim() } : {}), body: JSON.stringify({ model: String(c.model).trim(), messages: messages, max_tokens: maxTokens || 2048, temperature: 1, stream: false }) });
+      const t = await r.text(); if (!r.ok) throw new Error('HTTP ' + r.status + ' ' + t.slice(0, 200));
+      return pstAiText(JSON.parse(t));
+    }]);
+  } else if (sel) {
+    const prof = pstAiProfiles().filter(function (p) { return p.id === sel; })[0];
+    tries.push(['连接配置（不带预设参数）', viaSend(sel, false)]);
+    tries.push(['按配置内容直接请求', function () {
+      const px = proxies.filter(function (x) { return x.name === prof.proxy; })[0];
+      return pstAiBackend(pstAiBodyFrom(AI_SRC_MAP[prof.api] || prof.api, prof.model, prof['api-url'], px, prof['prompt-post-processing'], messages, maxTokens), signal);
+    }]);
+    tries.push(['连接配置（带预设参数）', viaSend(sel, true)]);
+  } else {
+    const o = ctx.chatCompletionSettings || {}, src = o.chat_completion_source || '';
+    if (typeof ctx.generateRaw === 'function') tries.push(['酒馆当前连接（generateRaw）', function () { return ctx.generateRaw({ prompt: messages, responseLength: maxTokens || 2048 }); }]);
+    if (src) tries.push(['按酒馆当前设置直接请求', function () {
+      const px = o.reverse_proxy ? { url: o.reverse_proxy, password: o.proxy_password } : null;
+      return pstAiBackend(pstAiBodyFrom(src, o[AI_MODEL_KEY[src]] || o.custom_model || '', o.custom_url, px, o.custom_prompt_post_processing || o.prompt_post_processing || '', messages, maxTokens), signal);
+    }]);
+    if (cm && cm.selectedProfile) tries.push(['酒馆当前选中的连接配置', viaSend(cm.selectedProfile, false)]);
+  }
+  if (!tries.length) throw new Error('没有可用的发送方式：请在缝缝器 ⚙️ 设置 → AI 小助手 里选一个 API，或用「自定义地址」。');
+  const errs = [];
+  for (let i = 0; i < tries.length; i++) {
+    try {
+      const out = await tries[i][1]();
+      const text = typeof out === 'string' ? out : pstAiText(out);
+      if (!String(text || '').trim()) throw new Error('模型没有返回内容（可能被拦截、超时，或思考用完了字数）');
+      pstCallAI.last = tries[i][0];
+      return text;
+    } catch (e) {
+      if (signal && signal.aborted) throw e;
+      errs.push('· ' + tries[i][0] + '：' + String(e && e.message || e).slice(0, 240));
+    }
+  }
+  throw new Error('AI 请求失败（现在用的是：' + pstAiDescribe() + '）\n' + errs.join('\n'));
 }
 
 function pstAddPanel() {
