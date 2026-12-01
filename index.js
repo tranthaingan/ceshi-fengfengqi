@@ -5,7 +5,7 @@
    原生预设列表里的分组、⋯ 菜单、未连接🔗 等功能也随之生效。 */
 
 const PST_EXT = 'fengfengqi';
-const PST_DEFAULTS = { enabled: true, autoUpdate: true, notify: true, skipSha: '', aiEnabled: false, aiProfile: '', fillPrompt: '', placePrompt: '', varPrompt: '', varTpls: null };
+const PST_DEFAULTS = { enabled: true, autoUpdate: true, notify: true, skipSha: '', aiEnabled: false, aiProfile: '', fillPrompt: '', stitchPrompt: '', varTpls: null };
 
 function pstStart() {
   'use strict';
@@ -15,7 +15,7 @@ function pstStart() {
   /* =========================================================
      0. 小工具
      ========================================================= */
-  var VER = 'v2.40';
+  var VER = 'v2.41';
   var PAL = ['#7aa2ff', '#4fd1a5', '#ffb454', '#ff7a90', '#c58bff', '#4fd1e8', '#e6d35a', '#ff8f5a'];   /* 分组颜色：每个组一种，方便一眼区分 */
   var MEM = {};   /* 浏览器不让存时的内存兜底 */
   function lsGet(k, d) { try { var v = P.localStorage.getItem('pst_' + k); return v == null ? (k in MEM ? MEM[k] : d) : JSON.parse(v); } catch (e) { return k in MEM ? MEM[k] : d; } }
@@ -240,18 +240,11 @@ function pstStart() {
       var tg = tgOn();
       box.appendChild(h('button', { class: 'pst-pi sq' + (tg ? ' on' : ''), onclick: function () { lsSet('tg', !tgOn()); if (tgOn()) tgApply(true); else tgClear(); draw(); } },
         [h('span', { class: 'ck', text: tg ? '✓' : '' }), h('span', { class: 'nm', text: '在酒馆原生界面使用分组功能' })]));
-      box.appendChild(h('div', { style: 'font-weight:700;margin-top:6px', text: '酒馆原生条目设置' }));
-      var ne = tgNe();
-      [['add', '启用「＋」增加新词条'], ['copy', '启用复制新词条'], ['del', '启用删除按钮'], ['unlink', '启用未连接词条的按钮'], ['pen', '小铅笔：就地展开编辑']].forEach(function (o) {
-        box.appendChild(h('button', { class: 'pst-pi sq' + (ne[o[0]] ? ' on' : ''), onclick: function () { tgSetNe(o[0], !tgNe()[o[0]]); try { tgApply(true); } catch (e) {} draw(); } },
-          [h('span', { class: 'ck', text: ne[o[0]] ? '✓' : '' }), h('span', { class: 'nm', text: o[1] })]));
-      });
-      box.appendChild(h('div', { class: 'pst-pn', style: 'padding:0', text: '设置后不用保存预设，直接返回' }));
       box.appendChild(h('div', { class: 'pst-pn', style: 'padding:0', text: fol ? '现在跟随酒馆当前的美化配色。如果酒馆美化让字看不清，把上面的勾去掉，就会换回默认配色。' : '现在用默认配色（不跟随酒馆美化），可以选夜间或日间。' }));
     }
     var extra = h('div', { style: 'display:flex;flex-direction:column;gap:10px' }, [
       h('div', { style: 'font-weight:700;margin-top:10px', text: '变量模板' }), varTplSection(),
-      h('div', { style: 'font-weight:700;margin-top:10px', text: 'AI 小助手提示词' }), aiPromptSection()
+      h('div', { style: 'font-weight:700;margin-top:10px', text: 'AI 小助手' }), aiSettingsSection()
     ]);
     var draw0 = draw; draw = function () { var t = box.scrollTop; draw0(); box.appendChild(extra); box.scrollTop = t; };
     draw();
@@ -607,7 +600,7 @@ function pstStart() {
     try {
       var preset = exportPreset();
       var res = await overwritePreset(name, preset, S.mode === 'edit');
-      S.dirty = false; tgAfterSave(name, preset);
+      S.dirty = false; clearAiTags(); tgAfterSave(name, preset);
       if (res.mode === 'pm') { toast('已保存，正在核对酒馆里是否同步…'); checkAndReport(name, preset); }
       else dialog('保存成功', '已保存到「' + name + '」。这个版本的酒馆需要刷新页面，才会显示最新内容；不刷新的话，酒馆里还是旧内容，之后它自己保存时可能盖掉这次改动。' + (res.err ? '（酒馆自带同步没成功，原因：' + res.err + '）' : ''), [{ text: '稍后' }, { text: '刷新页面', primary: true, fn: function () { P.location.reload(); } }]);
     } catch (e) { dialog('保存失败', String(e && e.message || e), [{ text: '好', primary: true }]); }
@@ -950,8 +943,9 @@ function pstStart() {
     var aiBtn = h('button', { class: 'pst-selb ai', onclick: function () {
       if (aiBtn.__busy) { try { aiBtn.__busy.abort(); } catch (e) {} return; }
       selMenu(aiBtn, [
-        { text: '1. 根据条目标题写', sub: '只看标题；内容里用 ！！要求！！ 包起来的字会当成你的要求', fn: function () { aiQuickFill(it, ta, aiBtn, 1); } },
-        { text: '2. 结合条目标题和提示词内容写', sub: '看标题 + 现有内容；！！要求！！ 同样有效', fn: function () { aiQuickFill(it, ta, aiBtn, 2); } }
+        { text: '1. 根据条目标题写', fn: function () { aiQuickFill(it, ta, aiBtn, 1); } },
+        { text: '2. 结合条目标题和提示词内容写', fn: function () { aiQuickFill(it, ta, aiBtn, 2); } },
+        { text: '3. 根据要求去写', fn: function () { if (aiReady()) aiFillDialog(it); } }
       ]);
     } });
     aiBtn.__lbl = function (t) { aiBtn.innerHTML = ''; aiBtn.appendChild(h('span', { text: t || '✨ AI帮填' })); if (!t) aiBtn.appendChild(h('span', { class: 'ar', text: '▾' })); };
@@ -1510,7 +1504,7 @@ function pstStart() {
       var note = h('div', { class: 'pst-pn', text: '共 ' + work.length + ' 个条目，可单选也可多选。点右边的 ∨ 展开查看、修改内容（改动只用于这次缝入，不会改动世界书本身）。选好点「确定」，会按原来的顺序缝到「' + anchorName + '」下面。' });
       var okBtn = h('button', { class: 'pst-pb dis', text: '确定', onclick: confirmIt });
       var clrBtn = h('button', { class: 'pst-gb', text: '清空选择', onclick: function () { picked = {}; draw(); } });
-      var aiB = h('button', { class: 'pst-gb ai', text: '‹AI推荐缝入›', onclick: function () {
+      var aiB = h('button', { class: 'pst-gb ai', text: 'AI推荐缝合', onclick: function () {
         var sel = work.filter(function (p, i) { return picked[i]; });
         if (!sel.length) { toast('先勾选要缝的条目'); return; }
         if (!aiReady()) return; sheet.remove(); aiStitch(anchor, sel);
@@ -1586,7 +1580,7 @@ function pstStart() {
       function refreshSave() { saveBtn.className = 'pst-pb' + (sw.dirty ? '' : ' dis'); }
       var okBtn = h('button', { class: 'pst-pb dis', text: '确定', onclick: confirmIt });
       var clrBtn = h('button', { class: 'pst-gb', text: '清空选择', onclick: function () { picked = {}; draw(); } });
-      var aiB = h('button', { class: 'pst-gb ai', text: '‹AI推荐缝入›', onclick: function () {
+      var aiB = h('button', { class: 'pst-gb ai', text: 'AI推荐缝合', onclick: function () {
         var sel = ents.filter(function (p, i) { return picked[i]; });
         if (!sel.length) { toast('先勾选要缝的词条'); return; }
         if (!aiReady()) return; sheet.remove(); aiStitch(anchor, sel);
@@ -1816,7 +1810,7 @@ function pstStart() {
     try {
       var preset = exportPreset();
       var res = await overwritePreset(name, preset, false);
-      S.dirty = false; tgAfterSave(name, preset);
+      S.dirty = false; clearAiTags(); tgAfterSave(name, preset);
       loadPresets().then(function (d) { DB = d; }).catch(function () {});
       if (res.mode === 'pm') { toast('已保存到主体预设「' + name + '」，正在核对同步…'); checkAndReport(name, preset); }
       else dialog('已保存到主体预设', '已写入「' + name + '」。这个版本的酒馆可能需要刷新页面才能显示最新内容；刷新前酒馆里仍可能是旧内容。' + (res.err ? '（酒馆自带同步没成功，原因：' + res.err + '）' : ''), [{ text: '稍后' }, { text: '刷新页面', primary: true, fn: function () { P.location.reload(); } }]);
@@ -1842,6 +1836,7 @@ function pstStart() {
       var res = await saveNew(name, exportPreset());
       loadPresets().then(function (d) { DB = d; }).catch(function () {});
       if (S.mode !== 'edit') S.dirty = false;
+      clearAiTags();
       if (res.mode === 'pm') toast('已另存为「' + res.name + '」，已出现在酒馆预设列表里（没有自动切换）');
       else dialog('已保存，但酒馆还不知道它', '预设已另存为「' + res.name + '」，文件是好的。酒馆自带的同步没成功（原因：' + (res.err || '未知') + '），所以它要刷新页面后才会出现在酒馆预设列表里。把这行原因截图发给我，我可以继续修。', [{ text: '稍后' }, { text: '刷新页面', primary: true, fn: function () { P.location.reload(); } }]);
     } catch (e) { dialog('保存失败', String(e && e.message || e), [{ text: '好', primary: true }]); }
@@ -2692,16 +2687,16 @@ function pstStart() {
   function aiFillMsg(it, want) {
     var idx = S.used.indexOf(it), p = it.p, has = !!String(p.content || '').trim();
     function nb(x) { return x ? '「' + (cleanName(x.p.name) || '（未命名）') + '」：' + String(x.p.content || '').replace(/\s+/g, ' ').slice(0, 100) : '（没有）'; }
-    return ['【条目标题】' + (cleanName(p.name) || '（未命名）'), '【角色】' + (p.role || 'system'),
+    return ['【写法】根据用户要求写：' + (has ? '在现有内容的基础上，按【用户要求】修改。' : '现有内容是空的，按标题和【用户要求】从零写。'), '【条目标题】' + (cleanName(p.name) || '（未命名）'), '【角色】' + (p.role || 'system'),
       '【当前内容】' + (has ? '\n<<<\n' + p.content + '\n>>>' : '（空）'),
       '【上一条】' + nb(idx > 0 ? S.used[idx - 1] : null), '【下一条】' + nb(idx >= 0 ? S.used[idx + 1] : null),
       '【用户要求】' + (want || '（无）')].join('\n');
   }
   function aiFillDialog(it) {
     var has = !!String(it.p.content || '').trim(), ctrl = null, result = '';
-    var m = aiModal('✨ AI 帮填：' + (cleanName(it.p.name) || '（未命名）'));
-    var info = h('div', { class: 'pst-pn', style: 'padding:0', text: has ? '这条已有内容：AI 会在原内容基础上补充、润色。' : '这条内容是空的：AI 会根据标题来写。' });
-    var req = h('textarea', { class: 'pst-ta', style: 'height:84px', placeholder: '（可选）你想让它怎么写？写了就以你的要求为准，会覆盖默认做法。例：改成第二人称、精简到 100 字内、补上变量 xx' });
+    var m = aiModal('✨ AI帮填 · 根据要求：' + (cleanName(it.p.name) || '（未命名）'));
+    var info = h('div', { class: 'pst-pn', style: 'padding:0', text: has ? '这条已有内容：AI 会在原内容的基础上，按你的要求修改。' : '这条内容是空的：AI 会根据标题和你的要求来写。' });
+    var req = h('textarea', { class: 'pst-ta', style: 'height:84px', placeholder: '写下你的要求。例：改成第二人称、精简到 100 字内、补上变量 xx' });
     function close() { if (ctrl) { try { ctrl.abort(); } catch (e) {} } m.d.remove(); }
     function stage1() { m.body.innerHTML = ''; m.body.appendChild(info); m.body.appendChild(req); aiBtns(m.row, [{ text: '取消', fn: close }, { text: '生成', primary: true, fn: go }]); }
     function show() {
@@ -2713,10 +2708,11 @@ function pstStart() {
     }
     function apply() {
       if (S.used.indexOf(it) < 0 && S.unused.indexOf(it) < 0) { toast('这一条已经不在列表里了'); close(); return; }
-      pushUndo(); it.p.content = result; markDirty(); S.open[it.p.identifier] = true; render(); flash(it.p.identifier);
+      endEditSession(); pushUndo(); it.p.content = result; markDirty(); S.open[it.p.identifier] = true; render(); flash(it.p.identifier);
       close(); toast('已应用（右上角可撤销）');
     }
     async function go() {
+      if (!req.value.trim()) { toast('先写一下你的要求'); return; }
       m.body.innerHTML = ''; m.body.appendChild(h('div', { class: 'pst-pn', style: 'padding:0', text: '生成中…' }));
       aiBtns(m.row, [{ text: '取消', fn: close }]);
       var mine = ctrl = new AbortController();
@@ -2737,7 +2733,7 @@ function pstStart() {
 
 
   /* =========================================================
-     v2.40：条目下面的三个选择器（身份 / 变量 / AI帮填）+ 变量模板 + ‹AI推荐缝入›
+     v2.40：条目下面的三个选择器（身份 / 变量 / AI帮填）+ 变量模板 + AI推荐缝合
      ========================================================= */
   function selMenu(btn, items) {
     Array.prototype.forEach.call(ROOT.querySelectorAll('.pst-menu'), function (n) { n.remove(); });
@@ -2803,18 +2799,18 @@ function pstStart() {
   }
   function varTplDialog() { dialog('变量模板', '', [{ text: '好', primary: true }], h('div', { style: 'max-height:62vh;overflow-y:auto;overscroll-behavior:contain' }, [varTplSection()])); }
 
-  /* ---------- AI 提示词（顶部 ⚙️ 设置里可编辑） ---------- */
+  /* ---------- AI 小助手设置（顶部 ⚙️ 设置里）：开关 / API 连接 / 两个提示词 ---------- */
   var AI_PROMPTS = [
-    { k: 'fillPrompt', name: 'AI帮填', def: function () { return PST_FILL_DEFAULT; } },
-    { k: 'placePrompt', name: 'AI推荐缝入 · 放位置', def: function () { return PST_PLACE_DEFAULT; } },
-    { k: 'varPrompt', name: 'AI推荐缝入 · 判断要不要用变量', def: function () { return PST_VAR_DEFAULT; } }
+    { k: 'stitchPrompt', name: '缝合建议小助手提示词（AI推荐缝合）', def: function () { return PST_STITCH_DEFAULT; } },
+    { k: 'fillPrompt', name: '写预设小助手提示词（AI帮填）', def: function () { return PST_FILL_DEFAULT; } }
   ];
   function aiPrompt(k) { var d = AI_PROMPTS.filter(function (x) { return x.k === k; })[0]; return String(pstSettings()[k] || '').trim() || d.def(); }
+  function aiStitchSys(task) { return aiPrompt('stitchPrompt') + '\n\n' + task; }
   function aiPromptSection() {
     var wrap = h('div', { style: 'display:flex;flex-direction:column;gap:8px' }), open = {};
     function draw() {
       wrap.innerHTML = '';
-      wrap.appendChild(h('div', { class: 'pst-pn', style: 'padding:0', text: '改完点别处就自动保存。AI 小助手的开关和用哪个 API 连接，在酒馆「扩展」→「缝缝器」里设置。' }));
+      wrap.appendChild(h('div', { class: 'pst-pn', style: 'padding:0', text: '改完点别处就自动保存。缝合建议里每一步要求 AI 输出的格式是写死的，这里只改“判断原则”，不会改坏。' }));
       AI_PROMPTS.forEach(function (o) {
         var custom = !!String(pstSettings()[o.k] || '').trim();
         wrap.appendChild(h('button', { class: 'pst-pi sq' + (open[o.k] ? ' on' : ''), style: 'min-height:46px;padding:10px 14px', onclick: function () { open[o.k] = !open[o.k]; draw(); } },
@@ -2830,9 +2826,45 @@ function pstStart() {
     draw();
     return wrap;
   }
+  function aiSettingsSection() {
+    var wrap = h('div', { style: 'display:flex;flex-direction:column;gap:10px' }), outTxt = '', prompts = aiPromptSection();
+    function draw() {
+      wrap.innerHTML = '';
+      var on = aiOn();
+      wrap.appendChild(h('button', { class: 'pst-pi sq' + (on ? ' on' : ''), onclick: function () {
+        pstSettings().aiEnabled = !aiOn(); pstSave();
+        try { if (P.__pstAiRefresh) P.__pstAiRefresh(); } catch (e) {}
+        draw();
+      } }, [h('span', { class: 'ck', text: on ? '✓' : '' }), h('span', { class: 'nm', text: '启用 AI 小助手' })]));
+      wrap.appendChild(h('div', { class: 'pst-pn', style: 'padding:0', text: '默认关闭。开启后才能用「AI帮填」「AI推荐缝合」和悬浮对话窗口。你主动使用时，相关条目内容会发给下面所选 API 连接对应的模型服务商；每一步改动都要你确认，都能撤销。' }));
+      wrap.appendChild(h('div', { style: 'font-weight:600', text: '小助手使用的 API 连接' }));
+      var sel = h('select', { style: 'width:100%;height:44px;padding:0 12px;border-radius:10px;border:2px solid var(--bd2);font-size:15px' });
+      var ps = pstAiProfiles(), cur = pstSettings().aiProfile || '', ctx = stCtx();
+      sel.appendChild(h('option', { value: '', text: '跟随酒馆当前连接' }));
+      ps.forEach(function (p) { sel.appendChild(h('option', { value: p.id, text: (p.name || p.id) + (p.model ? ' · ' + p.model : '') })); });
+      sel.value = ps.some(function (p) { return p.id === cur; }) ? cur : '';
+      sel.addEventListener('change', function () { pstSettings().aiProfile = sel.value; pstSave(); });
+      wrap.appendChild(sel);
+      var hint = !(ctx && ctx.ConnectionManagerRequestService) ? '⚠ 没有找到酒馆的「连接管理器」：请升级酒馆，并在扩展里启用 Connection Profiles（连接配置）。'
+        : (!ps.length ? '还没有保存的连接配置：去酒馆「API 连接」点保存图标存一个（比如 flash 模型），再回来选。' : '可以和酒馆当前聊天用的不同，比如这里选一个便宜的 flash 模型。');
+      wrap.appendChild(h('div', { class: 'pst-pn', style: 'padding:0', text: hint }));
+      var out = h('div', { class: 'pst-pn', style: 'padding:0;word-break:break-all', text: outTxt });
+      wrap.appendChild(h('button', { class: 'pst-gb', text: '测试连接', onclick: async function () {
+        out.textContent = '测试中…';
+        try { var t = await pstCallAI([{ role: 'user', content: '请只回复两个字母：OK' }], 64); outTxt = '✓ 连接正常，模型回复：' + t.trim().slice(0, 60); }
+        catch (e) { outTxt = '✗ ' + (e && e.message || e); }
+        out.textContent = outTxt;
+      } }));
+      wrap.appendChild(out);
+      wrap.appendChild(h('div', { style: 'font-weight:600;margin-top:4px', text: '提示词' }));
+      wrap.appendChild(prompts);
+    }
+    draw();
+    return wrap;
+  }
   function aiReady() {
     if (aiOn()) return true;
-    dialog('AI 小助手还没开启', '请到酒馆「扩展」→「缝缝器」里勾选「启用 AI 小助手」，再选一个连接配置（可以跟随酒馆当前连接）。', [{ text: '好', primary: true }]);
+    dialog('AI 小助手还没开启', '请到缝缝器顶部的 ⚙️ 设置里，勾选「启用 AI 小助手」，再选一个 API 连接（可以跟随酒馆当前连接）。', [{ text: '取消' }, { text: '去设置', primary: true, fn: function () { themeDialog(); } }]);
     return false;
   }
   function aiJson(raw) {
@@ -2843,19 +2875,16 @@ function pstStart() {
     return null;
   }
 
-  /* ---------- ✨ AI帮填（两种写法；！！…！！ 里是用户要求；结果整个覆盖输入框，可撤销） ---------- */
-  var REQ_RE = /[！!]{2}([\s\S]*?)[！!]{2}/g;
+  /* ---------- ✨ AI帮填：1 按标题写 / 2 结合标题和内容写（结果整个覆盖输入框，可撤销）；3 根据要求写 → aiFillDialog ---------- */
   async function aiQuickFill(it, ta, btn, mode) {
     if (!aiReady()) return;
-    var raw = ta.isConnected ? ta.value : String(it.p.content || ''), reqs = [];
-    var rest = raw.replace(REQ_RE, function (m, a) { if (a.trim()) reqs.push(a.trim()); return ''; }).trim();
+    var rest = (ta.isConnected ? ta.value : String(it.p.content || '')).trim();
     var idx = S.used.indexOf(it);
     function nb(x) { return x ? '「' + (cleanName(x.p.name) || '（未命名）') + '」' + (mode === 2 ? '：' + String(x.p.content || '').replace(/\s+/g, ' ').slice(0, 80) : '') : '（没有）'; }
     var msg = ['【写法】' + (mode === 1 ? '根据条目标题写：只看标题的含义，从零写一条完整的提示词（不参考现有内容）。' : '结合条目标题和现有提示词内容写：保留原意，补充、润色成一条完整的提示词。'),
       '【条目标题】' + (cleanName(it.p.name) || '（未命名）'), '【角色】' + (it.p.role || 'system')];
     if (mode === 2) msg.push('【当前内容】' + (rest ? '\n<<<\n' + rest + '\n>>>' : '（空）'));
     msg.push('【上一条】' + nb(idx > 0 ? S.used[idx - 1] : null), '【下一条】' + nb(idx >= 0 ? S.used[idx + 1] : null));
-    msg.push('【用户要求】' + (reqs.length ? reqs.join('；') : '（无）'));
     var ctrl = new AbortController();
     btn.__busy = ctrl; btn.classList.add('busy'); btn.__lbl('生成中…点我取消');
     try {
@@ -2874,7 +2903,7 @@ function pstStart() {
     }
   }
 
-  /* ---------- ‹AI推荐缝入› ---------- */
+  /* ---------- AI推荐缝合 ---------- */
   var AIR = { before: null, after: null };
   var SETV_BLANK = /\{\{setvar::[^:}]+::\s*\}\}/gi, GETV = /\{\{getvar::[^}]+\}\}/gi;
   function cnt(s, re) { return (String(s || '').match(re) || []).length; }
@@ -2897,119 +2926,168 @@ function pstStart() {
     await Promise.all(ws);
   }
   async function aiStitch(anchor, sel) {
-    var m = aiModal('‹AI推荐缝入›'), ctrl = new AbortController(), stat = h('div', { class: 'pst-pn', style: 'padding:0', text: '准备中…' });
-    function close() { try { ctrl.abort(); } catch (e) {} m.d.remove(); }
-    m.body.appendChild(stat); aiBtns(m.row, [{ text: '取消', fn: close }]);
-    var L = String.fromCharCode;
+    var m = aiModal('AI推荐缝合'), ctrl = new AbortController(), total = sel.length;
+    var before = null, report = [], skipped = 0, stopped = false, i = 0;
+    function close() { try { ctrl.abort(); } catch (e) {} m.d.remove(); if (report.length) toast('已中止；已缝入的 ' + report.length + ' 条可以用顶部 ↶ 撤销'); }
+    function alive() { return !ctrl.signal.aborted && m.d.isConnected; }
+    function working(text) {
+      m.body.innerHTML = ''; m.body.appendChild(h('div', { class: 'pst-pn', style: 'padding:0', text: text }));
+      aiBtns(m.row, [{ text: '取消', fn: close }]);
+    }
+    function box(text) { return h('div', { style: 'font-size:13px;line-height:1.55;white-space:pre-wrap;word-break:break-word;border:1px solid var(--bd);border-radius:10px;padding:8px 10px;background:var(--card)', text: text }); }
+    function choose(list) {
+      return new Promise(function (res) {
+        aiBtns(m.row, list.map(function (b) { return { text: b.text, primary: b.primary, fn: function () { res(b.v); } }; }));
+      });
+    }
+    function nmOf(it) { return cleanName(it.p.name) || '（未命名）'; }
+    function dirLines() {
+      return S.used.map(function (it, k) { var g = gOf(it); return (k + 1) + '. ' + nmOf(it) + (it.p.marker ? '（系统占位）' : '') + (g ? '　〔分组：' + S.groups[g].name + '〕' : ''); });
+    }
+    function snip(it, n, edge) {
+      if (!it) return '（没有，这里是' + edge + '）';
+      if (it.p.marker) return '「' + nmOf(it) + '」（系统占位条目，没有可看的内容）';
+      var c = String(it.p.content || '');
+      return '「' + nmOf(it) + '」\n<<<\n' + (c.length > n ? c.slice(0, n) + '\n…（后面省略）' : (c || '（空）')) + '\n>>>';
+    }
+    function where(a) { return a ? '「' + nmOf(a) + '」下面' : '最顶部'; }
     try {
-      /* 1) 只读每条自己的内容，判断要不要用变量 */
-      var judge = sel.map(function () { return { use: false, name: '', why: '' }; }), done = 0;
-      stat.textContent = '第 1 步：逐条判断要不要用变量（0 / ' + sel.length + '）…';
-      await aiPool(sel, 3, async function (sp, i) {
-        var c = String(sp.content || '');
-        if (!c.trim()) judge[i].why = '内容是空的，不用变量';
-        else if (/\{\{\s*(setvar|getvar|addvar|setglobalvar|getglobalvar)\b/i.test(c)) judge[i].why = '内容里已经有变量宏，保持原样';
+      for (i = 0; i < total && !stopped; i++) {
+        var sp = sel[i], nm = cleanName(sp.name) || '（未命名）', c = String(sp.content || ''), tag = '（第 ' + (i + 1) + ' / ' + total + ' 条）「' + nm + '」';
+
+        /* 第 1 步：只读这一条自己的内容，判断要不要用变量 → 弹窗让用户确认 */
+        var judge = { use: false, name: '', why: '', forced: false };
+        working('第 1 步：判断要不要用变量\n' + tag + ' …');
+        if (!c.trim()) { judge.why = '内容是空的，不用变量'; judge.forced = true; }
+        else if (/\{\{\s*(setvar|getvar|addvar|setglobalvar|getglobalvar)\b/i.test(c)) { judge.why = '内容里已经有变量宏，保持原样'; judge.forced = true; }
         else {
           try {
-            var r = aiJson(await pstCallAI([{ role: 'system', content: aiPrompt('varPrompt') }, { role: 'user', content: '【条目标题】' + (cleanName(sp.name) || '（未命名）') + '\n【条目内容】\n<<<\n' + c + '\n>>>' }], 512, ctrl.signal));
-            if (r) { judge[i].use = r.use === true || r.use === 'true'; judge[i].name = r.name || ''; judge[i].why = String(r.why || ''); }
-            else judge[i].why = '没看懂 AI 的回答，按不用变量处理';
-          } catch (e) { if (ctrl.signal.aborted) throw e; judge[i].why = '判断失败（' + (e && e.message || e) + '），按不用变量处理'; }
+            var r1 = aiJson(await pstCallAI([{ role: 'system', content: aiStitchSys(PST_STITCH_TASK_VAR) }, { role: 'user', content: '【条目标题】' + nm + '\n【条目内容】\n<<<\n' + c + '\n>>>' }], 512, ctrl.signal));
+            if (!alive()) return;
+            if (r1) { judge.use = r1.use === true || r1.use === 'true'; judge.name = r1.name || ''; judge.why = String(r1.why || ''); }
+            else judge.why = '没看懂 AI 的回答，按不用变量处理';
+          } catch (e) { if (!alive()) return; judge.why = '判断失败（' + (e && e.message || e) + '），按不用变量处理'; }
         }
-        done++; stat.textContent = '第 1 步：逐条判断要不要用变量（' + done + ' / ' + sel.length + '）…';
-      });
-      if (ctrl.signal.aborted) return;
-      var anyVar = judge.some(function (j) { return j.use; });
-      var setE = anyVar ? findVarEntry('set') : null, getE = anyVar ? findVarEntry('get', setE) : null;
-      var needGet = anyVar && !getE;
+        var useVar = false, vname = varName(judge.name, nm);
+        if (!judge.forced) {
+          var vin = h('input', { class: 'pst-in', style: 'flex:none;width:100%', placeholder: '变量名' }); vin.value = vname;
+          m.body.innerHTML = '';
+          m.body.appendChild(h('div', { style: 'font-weight:700', text: '第 1 步：要不要把这条改成变量写法？' }));
+          m.body.appendChild(box(tag + '\nAI 的建议：' + (judge.use ? '使用变量' : '不使用变量') + (judge.why ? '\n理由：' + judge.why : '')));
+          m.body.appendChild(h('div', { class: 'pst-pn', style: 'padding:0', text: '选「使用变量」：这条会改成 {{setvar::变量名::原内容}}，并在「set变量」「get变量获取」两个条目里加上对应的行（没有这两个条目会自动新建），再找合适的位置缝入。选「不使用变量」：这条原样缝入，照样放到推荐的位置。' }));
+          m.body.appendChild(h('div', { class: 'alb', text: '变量名（选「使用变量」时才用，可以改）' })); m.body.appendChild(vin);
+          var ch = await choose([{ text: '终止', v: 'stop' }, { text: '不使用变量', v: 'no', primary: !judge.use }, { text: '使用变量', v: 'yes', primary: judge.use }]);
+          if (!alive()) return;
+          if (ch === 'stop') { stopped = true; break; }
+          useVar = ch === 'yes'; vname = varName(vin.value, nm);
+        }
 
-      /* 2) 只看标题，决定每条放在哪条下面 */
-      stat.textContent = '第 2 步：根据标题找合适的位置…';
-      var mains = S.used.slice(), lines = mains.map(function (it, i) {
-        var g = gOf(it);
-        return (i + 1) + '. ' + (cleanName(it.p.name) || '（未命名）') + (it.p.marker ? '（系统占位）' : '') + (g ? '　〔分组：' + S.groups[g].name + '〕' : '');
-      });
-      var srcs = sel.map(function (sp, i) { return L(65 + (i % 26)) + (i >= 26 ? Math.floor(i / 26) : '') + '. ' + (cleanName(sp.name) || '（未命名）'); });
-      var umsg = '【主体预设的条目（从上到下）】\n' + lines.join('\n') + '\n\n【要缝进来的条目】\n' + srcs.join('\n') +
-        '\n\n【是否需要为新建的「get变量获取」条目选位置】' + (needGet ? '需要，请给出 get_after' : '不需要');
-      var plan = null;
-      try { plan = aiJson(await pstCallAI([{ role: 'system', content: aiPrompt('placePrompt') }, { role: 'user', content: umsg }], 2048, ctrl.signal)); }
-      catch (e) { if (ctrl.signal.aborted) return; throw e; }
-      if (ctrl.signal.aborted || !m.d.isConnected) return;
-      var place = {}, list = plan && Array.isArray(plan.place) ? plan.place : (Array.isArray(plan) ? plan : []);
-      list.forEach(function (o) {
-        var key = String(o.src == null ? '' : o.src).trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
-        var i = -1; sel.forEach(function (sp, k) { var tag = L(65 + (k % 26)) + (k >= 26 ? Math.floor(k / 26) : ''); if (tag === key) i = k; });
-        if (i >= 0) place[i] = { after: aiNum(o.after), why: String(o.why || '') };
-      });
+        /* 第 2 步：只看标题，决定放在哪条下面 */
+        working('第 2 步：根据标题找合适的位置\n' + tag + ' …');
+        var setE = useVar ? findVarEntry('set') : null, getE = useVar ? findVarEntry('get', setE) : null, needGet = useVar && !getE;
+        var umsg = '【主体预设的条目（从上到下）】\n' + dirLines().join('\n') + '\n\n【要缝进来的条目】\n' + nm + '\n\n【是否需要为新建的「get变量获取」条目选位置】' + (needGet ? '需要，请给出 get_after' : '不需要');
+        var plan = aiJson(await pstCallAI([{ role: 'system', content: aiStitchSys(PST_STITCH_TASK_PLACE) }, { role: 'user', content: umsg }], 1024, ctrl.signal));
+        if (!alive()) return;
+        var n0 = S.used.length, anc = anchor, ancWhy = '', got = false;
+        var pl = plan && Array.isArray(plan.place) ? plan.place[0] : plan;
+        if (pl && pl.after != null && String(pl.after).trim() !== '') {
+          var av = aiNum(pl.after);
+          if (av >= 0 && av <= n0) { anc = av === 0 ? null : S.used[av - 1]; got = true; ancWhy = String(pl.why || ''); }
+        }
+        if (!got) ancWhy = 'AI 没给出有效的位置，先放在你点 🧵 的那条下面';
+        var getAnc = null;
+        if (needGet && plan) { var ga = aiNum(plan.get_after); if (ga >= 1 && ga <= n0) getAnc = S.used[ga - 1]; }
 
-      /* 3) 一次性执行（只记一步撤销） */
-      var before = snapString(); endEditSession(); pushUndo(before);
-      var report = [], tailOf = {}, newIds = [];
-      sel.forEach(function (sp, i) {
-        var pl = place[i], anc = pl && pl.after >= 1 && pl.after <= mains.length ? mains[pl.after - 1] : (pl && pl.after === 0 ? null : anchor);
-        var aid = anc ? anc.p.identifier : '__top__';
-        var prev = tailOf[aid], pos;
-        if (prev) pos = S.used.indexOf(prev) + 1; else pos = anc ? S.used.indexOf(anc) + 1 : 0;
-        if (anc && S.used.indexOf(anc) < 0) pos = S.used.indexOf(anchor) + 1;
+        /* 第 3 步：读相邻两条的内容，复核位置（最多改一次位置，再复核一次） */
+        var verdict = '', moved = [];
+        for (var rd = 0; rd < 2; rd++) {
+          working('第 3 步：读相邻两条的内容，复核位置\n' + tag + ' …');
+          var pos = anc ? S.used.indexOf(anc) + 1 : 0, up = anc, low = S.used[pos] || null;
+          var cmsg = ['【主体预设的条目目录（从上到下，编号用于 after）】', dirLines().join('\n'), '',
+            '【要缝入的条目】「' + nm + '」', '<<<', c.length > 2000 ? c.slice(0, 2000) + '\n…（后面省略）' : (c || '（空）'), '>>>',
+            '【变量】' + (useVar ? '用户选择了变量写法：这条会被 {{setvar::…}} 包起来，只设置不直接输出，真正输出的位置是「get变量获取」条目。' : '不使用变量，这条原样输出。'), '',
+            '【预定位置】放在' + where(anc) + (anc ? '（第 ' + (S.used.indexOf(anc) + 1) + ' 条）' : '（编号 0）'), '',
+            '【上一条】' + snip(up, 1200, '最顶部'), '', '【下一条】' + snip(low, 1200, '最底部')].join('\n');
+          var r3;
+          try { r3 = aiJson(await pstCallAI([{ role: 'system', content: aiStitchSys(PST_STITCH_TASK_CHECK) }, { role: 'user', content: cmsg }], 1024, ctrl.signal)); }
+          catch (e) { if (!alive()) return; verdict = '复核失败（' + (e && e.message || e) + '），保持第 2 步的位置'; break; }
+          if (!alive()) return;
+          if (!r3) { verdict = '没看懂 AI 的复核回答，保持当前位置'; break; }
+          var why3 = String(r3.why || '');
+          if (!(r3.fit === false || r3.fit === 'false')) { verdict = (moved.length ? '改位置后再次复核：合适' : '复核：合适') + (why3 ? '（' + why3 + '）' : ''); break; }
+          var na = r3.after != null && String(r3.after).trim() !== '' ? aiNum(r3.after) : -1;
+          var nAnc = na === 0 ? null : (na >= 1 && na <= S.used.length ? S.used[na - 1] : undefined);
+          if (nAnc === undefined || nAnc === anc) { verdict = '复核觉得不太合适，但没给出新位置，保持当前位置' + (why3 ? '：' + why3 : ''); break; }
+          if (rd === 1) { verdict = '再次复核仍有疑虑，保持当前位置' + (why3 ? '：' + why3 : ''); break; }
+          moved.push(where(anc) + ' → ' + where(nAnc) + (why3 ? '（' + why3 + '）' : ''));
+          anc = nAnc;
+        }
+
+        /* 让用户确认这一条 */
+        var at = anc ? S.used.indexOf(anc) + 1 : 0, up2 = anc, low2 = S.used[at] || null, warn = '';
+        if (useVar && getE) { var gi = S.used.indexOf(getE); if (gi >= 0 && gi < at) warn = '\n⚠ 「' + nmOf(getE) + '」在这个位置的上面，读取时可能拿不到值，缝入后建议把它挪到这条下面。'; }
+        m.body.innerHTML = '';
+        m.body.appendChild(h('div', { style: 'font-weight:700', text: '确认缝入' + tag }));
+        m.body.appendChild(box('位置：放在' + where(anc) + '\n上一条：' + (up2 ? '「' + nmOf(up2) + '」' : '（没有）') + '\n下一条：' + (low2 ? '「' + nmOf(low2) + '」' : '（没有）') + (ancWhy ? '\n放这里的理由：' + ancWhy : '')));
+        if (moved.length) m.body.appendChild(box('第 3 步复核后改了位置：\n' + moved.join('\n')));
+        m.body.appendChild(box((verdict || '复核：保持当前位置') + '\n变量：' + (useVar ? '改成 {{setvar::' + vname + '::…}}' : '不使用' + (judge.why ? '（' + judge.why + '）' : '')) + warn));
+        var ok = await choose([{ text: '终止', v: 'stop' }, { text: '跳过这条', v: 'skip' }, { text: '确认缝入', v: 'ok', primary: true }]);
+        if (!alive()) return;
+        if (ok === 'stop') { stopped = true; break; }
+        if (ok === 'skip') { skipped++; continue; }
+
+        /* 执行这一条（整次 AI 缝合只记一步撤销） */
+        if (!before) { before = snapString(); endEditSession(); pushUndo(before); }
+        if (anc && S.used.indexOf(anc) < 0) anc = S.used.indexOf(anchor) >= 0 ? anchor : null;
         var np = newPrompt(sp.name, sp.content, sp.role || 'system');
-        var it = { p: np, en: true, seq: S.seq++, meta: null, g: anc ? (anc.g || null) : null, ai: 'new' };
-        S.used.splice(pos, 0, it); tailOf[aid] = it; newIds.push(np.identifier);
-        report.push({ it: it, nm: cleanName(sp.name) || '（未命名）', anc: anc ? (cleanName(anc.p.name) || '（未命名）') : '（最顶部）', why: pl ? pl.why : 'AI 没给出这条的位置，先放在你点 🧵 的那条下面', j: judge[i] });
-      });
-      var setLines = [], getLines = [];
-      report.forEach(function (r) {
-        if (!r.j.use) return;
-        var vn = varName(r.j.name, r.nm); r.vn = vn;
-        r.it.p.content = '{{setvar::' + vn + '::' + r.it.p.content + '}}';
-        setLines.push('{{setvar::' + vn + ':: }}'); getLines.push('{{getvar::' + vn + '}}');
-      });
-      var made = [];
-      if (setLines.length) {
-        if (!setE) { setE = { p: newPrompt('set变量', '', 'system'), en: true, seq: S.seq++, meta: null, g: null, ai: 'new' }; S.used.splice(0, 0, setE); made.push('在最顶部新建了「set变量」'); }
-        else if (!setE.ai) setE.ai = 'edit';
-        if (!getE) {
-          var ga = plan ? aiNum(plan.get_after) : 0, gAnc = ga >= 1 && ga <= mains.length ? mains[ga - 1] : null;
-          var gpos = gAnc && S.used.indexOf(gAnc) >= 0 ? S.used.indexOf(gAnc) + 1 : S.used.length;
-          report.forEach(function (r) { if (r.vn) gpos = Math.max(gpos, S.used.indexOf(r.it) + 1); });
-          getE = { p: newPrompt('get变量获取', '', 'system'), en: true, seq: S.seq++, meta: null, g: gAnc && gpos === S.used.indexOf(gAnc) + 1 ? (gAnc.g || null) : null, ai: 'new' };
-          S.used.splice(gpos, 0, getE);
-          made.push('新建了「get变量获取」，放在' + (gpos > 0 ? '「' + (cleanName(S.used[gpos - 1].p.name) || '（未命名）') + '」下面' : '最顶部'));
-        } else if (!getE.ai) getE.ai = 'edit';
-        function addLines(e, arr) {
-          var c = String(e.p.content || '');
-          arr.forEach(function (ln) { if (c.indexOf(ln) < 0) c += (c && !/\n$/.test(c) ? '\n' : '') + ln; });
-          e.p.content = c; newIds.push(e.p.identifier);
+        var it2 = { p: np, en: true, seq: S.seq++, meta: null, g: anc ? (anc.g || null) : null, ai: 'new' };
+        S.used.splice(anc ? S.used.indexOf(anc) + 1 : 0, 0, it2);
+        var made = [], touched = [np.identifier];
+        if (useVar) {
+          np.content = '{{setvar::' + vname + '::' + np.content + '}}';
+          if (!setE) { setE = { p: newPrompt('set变量', '', 'system'), en: true, seq: S.seq++, meta: null, g: null, ai: 'new' }; S.used.splice(0, 0, setE); made.push('在最顶部新建了「set变量」'); }
+          else if (!setE.ai) setE.ai = 'edit';
+          if (!getE) {
+            var gpos = getAnc && S.used.indexOf(getAnc) >= 0 ? S.used.indexOf(getAnc) + 1 : S.used.length;
+            gpos = Math.max(gpos, S.used.indexOf(it2) + 1);
+            getE = { p: newPrompt('get变量获取', '', 'system'), en: true, seq: S.seq++, meta: null, g: getAnc && gpos === S.used.indexOf(getAnc) + 1 ? (getAnc.g || null) : null, ai: 'new' };
+            S.used.splice(gpos, 0, getE);
+            made.push('新建了「get变量获取」，放在' + (gpos > 0 ? '「' + nmOf(S.used[gpos - 1]) + '」下面' : '最顶部'));
+          } else if (!getE.ai) getE.ai = 'edit';
+          [[setE, '{{setvar::' + vname + ':: }}'], [getE, '{{getvar::' + vname + '}}']].forEach(function (pr) {
+            var cc = String(pr[0].p.content || '');
+            if (cc.indexOf(pr[1]) < 0) cc += (cc && !/\n$/.test(cc) ? '\n' : '') + pr[1];
+            pr[0].p.content = cc; touched.push(pr[0].p.identifier);
+          });
+          made.push('「' + nmOf(setE) + '」里加了一行 {{setvar::' + vname + ':: }}', '「' + nmOf(getE) + '」里加了一行 {{getvar::' + vname + '}}');
         }
-        addLines(setE, setLines); addLines(getE, getLines);
+        markDirty(); render();
+        AIR.before = before; AIR.after = snapString();
+        var first = UI.list.querySelector('[data-id="' + np.identifier + '"]');
+        if (first) UI.list.scrollTop = Math.max(0, first.offsetTop - UI.list.clientHeight / 3);
+        touched.forEach(function (id) { var r = UI.list.querySelector('[data-id="' + id + '"]'); if (r) r.classList.add('flash'); });
+        report.push({ nm: nm, text: '「' + nm + '」→ 放在' + where(anc) + (ancWhy ? '\n　理由：' + ancWhy : '') + (moved.length ? '\n　第 3 步改过位置：' + moved.join('；') : '') + '\n　' + (verdict || '复核：保持当前位置') + '\n　变量：' + (useVar ? '改成 {{setvar::' + vname + '::…}}' : '不用') + (made.length ? '\n　' + made.join('\n　') : '') + warn });
       }
-      markDirty(); render();
-      AIR.before = before; AIR.after = snapString();
-      var first = UI.list.querySelector('[data-id="' + newIds[0] + '"]');
-      if (first) UI.list.scrollTop = Math.max(0, first.offsetTop - UI.list.clientHeight / 3);
-      newIds.forEach(function (id) { var r = UI.list.querySelector('[data-id="' + id + '"]'); if (r) r.classList.add('flash'); });
 
-      /* 4) 结果说明 */
+      /* 全部处理完：小结 */
+      if (!alive()) return;
+      if (!report.length) { m.d.remove(); toast(stopped ? '已终止，没有缝入任何条目' : '这几条都跳过了，没有缝入'); return; }
       m.body.innerHTML = '';
-      m.body.appendChild(h('div', { class: 'pst-pn', style: 'padding:0', text: '已缝入 ' + report.length + ' 条，AI 动过的条目都标了「AI」/「AI改」。顶部 ↶ 一下就能全部撤销，也可以点下面的按钮。' }));
-      var gi = getE ? S.used.indexOf(getE) : -1;
-      report.forEach(function (r) {
-        var t = '「' + r.nm + '」→ 放在「' + r.anc + '」下面' + (r.why ? '\n　理由：' + r.why : '') +
-          (r.vn ? '\n　变量：改成 {{setvar::' + r.vn + '::…}}' + (r.j.why ? '（' + r.j.why + '）' : '') : '\n　变量：不用' + (r.j.why ? '（' + r.j.why + '）' : ''));
-        if (r.vn && gi >= 0 && S.used.indexOf(r.it) > gi) t += '\n　⚠ 这条在「' + cleanName(getE.p.name) + '」后面，读取时可能拿不到值，建议往上挪';
-        m.body.appendChild(h('div', { style: 'font-size:13px;line-height:1.55;white-space:pre-wrap;word-break:break-word;border:1px solid var(--bd);border-radius:10px;padding:8px 10px;background:var(--card)', text: t }));
-      });
-      if (setLines.length) {
-        made.push('「' + cleanName(setE.p.name) + '」里加了 ' + setLines.length + ' 行 {{setvar::…:: }}');
-        made.push('「' + cleanName(getE.p.name) + '」里加了 ' + getLines.length + ' 行 {{getvar::…}}');
-        m.body.appendChild(h('div', { style: 'font-size:13px;line-height:1.55;white-space:pre-wrap;color:var(--dim)', text: made.join('\n') }));
-      }
+      m.body.appendChild(h('div', { class: 'pst-pn', style: 'padding:0', text: '已缝入 ' + report.length + ' 条' + (skipped ? '，跳过 ' + skipped + ' 条' : '') + (stopped ? '（中途终止）' : '') + '。AI 动过的条目都标了「AI」/「AI改」，保存后这些标记会消失。顶部 ↶ 一下就能全部撤销，也可以点下面的按钮。' }));
+      report.forEach(function (r) { m.body.appendChild(box(r.text)); });
       aiBtns(m.row, [{ text: '全部撤销', fn: function () { m.d.remove(); aiUndoAll(); } }, { text: '好', primary: true, fn: function () { m.d.remove(); } }]);
     } catch (e) {
       if (ctrl.signal.aborted || !m.d.isConnected) return;
-      m.body.innerHTML = ''; m.body.appendChild(h('div', { class: 'pst-err', text: 'AI 推荐缝入失败：' + (e && e.message || e) }));
-      aiBtns(m.row, [{ text: '关闭', fn: close }, { text: '改为直接缝到这条下面', primary: true, fn: function () { m.d.remove(); stitchMany(anchor, sel); } }]);
+      var left = sel.slice(i);
+      m.body.innerHTML = ''; m.body.appendChild(h('div', { class: 'pst-err', text: 'AI 推荐缝合失败：' + (e && e.message || e) + (report.length ? '\n前面已缝入的 ' + report.length + ' 条保留着，可以用顶部 ↶ 撤销。' : '') }));
+      aiBtns(m.row, [{ text: '关闭', fn: close }, { text: '剩下 ' + left.length + ' 条改为直接缝到这条下面', primary: true, fn: function () { m.d.remove(); stitchMany(anchor, left); } }]);
     }
+  }
+  /* 保存之后，被 AI 动过的条目上的「AI」「AI改」标记全部消失 */
+  function clearAiTags() {
+    try { S.used.concat(S.unused).forEach(function (it) { it.ai = null; }); } catch (e) {}
+    AIR.before = null; AIR.after = null;
+    try { Array.prototype.forEach.call(ROOT.querySelectorAll('.pst-aitag'), function (n) { n.remove(); }); } catch (e) {}
   }
   function aiUndoAll() {
     if (!AIR.before) { toast('没有可撤销的 AI 缝入'); return; }
@@ -3505,33 +3583,47 @@ const PST_FILL_DEFAULT = [
   '1. 只输出条目正文本身，不要解释、不要另加标题、不要用 ``` 包裹。',
   '2. 条目内容为空：根据标题的含义，写一条可直接使用的预设提示词。',
   '3. 条目已有内容：保留原意与结构，补充缺失、润色表达；不要无故删掉原有规则。',
-  '4. 如果有【用户要求】（用户在内容里用 ！！…！！ 包起来的话），以用户要求为最高优先级，可以覆盖上面的默认做法，直接按要求写；输出里不要再出现 ！！ 和要求原文。',
-  '4.1 【写法】是「根据条目标题写」时，只按标题含义从零写；是「结合条目标题和提示词内容写」时，在现有内容基础上完善。',
+  '4. 如果有【用户要求】，以用户要求为最高优先级，可以覆盖上面的默认做法，直接按要求写；输出里不要复述要求原文。',
+  '4.1 【写法】是「根据条目标题写」时，只按标题含义从零写，不参考现有内容；是「结合条目标题和提示词内容写」时，在现有内容基础上完善；是「根据用户要求写」时，按【用户要求】来写（有现有内容就在它的基础上改，没有就从零写）。',
   '5. 必须原样保留：变量与宏（{{getvar::…}}、{{setvar::…}}、{{user}}、{{char}} 等）、成对的 XML/尖括号标签、原有的写法风格（语言、人称、列表格式）。除非用户明确要求，否则不要改动它们。',
   '6. 参考【上一条】【下一条】的风格与职责，与邻居保持一致，不要重复邻居已经写过的内容。'
 ].join('\n');
 
-const PST_PLACE_DEFAULT = [
-  '你是 SillyTavern 提示词预设的「缝合助手」。用户要把几个外来条目缝进主体预设。你只能看到条目的标题，看不到内容。',
-  '任务：给每个要缝进来的条目，在主体预设里选一个最合适的条目，放在它的下面。',
-  '判断依据：',
+/* 缝合建议小助手：这一段是「判断原则」，可以在 ⚙️ 设置里改；每一步的任务和输出格式（JSON）写死在代码里，改不坏 */
+const PST_STITCH_DEFAULT = [
+  '你是 SillyTavern 提示词预设的「缝合助手」。用户要把外来条目缝进主体预设，你会分三步帮忙：① 判断这条要不要改成变量写法；② 只看标题，挑一个放置位置；③ 读相邻两条的内容，复核这个位置合不合适。每一步的具体任务和输出格式会在后面单独给出，请严格按那一步的要求回答。',
+  '',
+  '【放位置的原则】',
   '1. 按标题推测每条的职责（比如：破限/身份声明、世界观、角色、用户设定、文风、格式、思维链、字数、输出要求、变量、开关等），同类职责放在一起，放在功能最接近的那条下面。',
   '2. 有先后依赖的要按顺序：设定类在前，使用这些设定的规则在后；变量要先设置后读取。',
   '3. 注意「系统占位」条目（聊天记录、角色描述、世界书等）的位置：输出格式、字数、最后提醒类通常放在聊天记录之后的尾部；身份、世界观类通常在前部。',
   '4. 不要插进成对的开头/结尾标签条目中间（比如 <xxx> 和 </xxx>），除非标题明显属于里面。',
   '5. 重要程度不等于固定位置，不要因为“重要”就一律放最前或最后。',
-  '6. 如果要求给出 get_after：为新建的「get变量获取」条目选位置（它会把变量的内容统一输出），一般放在尾部或中部、和其他读取变量/开关类条目相邻，并且要在所有设置变量的条目之后。',
-  '输出：只输出一个 JSON，不要任何解释，格式：',
-  '{"place":[{"src":"A","after":12,"why":"一句话理由"}],"get_after":30}',
-  'src 是要缝入条目前面的字母；after 是主体预设条目的编号（放在它下面；0 表示放到最顶部）；不需要 get_after 时省略它。'
-].join('\n');
-const PST_VAR_DEFAULT = [
-  '你是 SillyTavern 提示词预设的「缝合助手」。你会看到一个外来条目的标题和内容，判断它是否适合改成变量写法。',
-  '变量写法：条目本身改成 {{setvar::变量名::原内容}}（只设置、不直接输出），再由尾部的「获取变量」条目用 {{getvar::变量名}} 统一输出。',
+  '6. 为新建的「get变量获取」条目选位置时：一般放在尾部或中部、和其他读取变量/开关类条目相邻，并且要在所有设置变量的条目之后。',
+  '',
+  '【要不要用变量的原则】',
   '适合用变量：内容是一段完整独立的规则/文风/设定/要求，换个位置输出也不影响效果，适合统一放到尾部管理或开关。',
   '不适合用变量：内容很短或只是一两句；含有 XML/尖括号的开头或结尾标签（需要原地成对生效）；破限、身份声明、思维链格式等必须在原位置生效的；已经含有变量宏；空内容。',
-  'name：给变量起一个简短的名字，只用中文、英文、数字或下划线，不能有冒号、花括号、空格，一般就是标题的精简。',
+  '变量名：简短，只用中文、英文、数字或下划线，一般就是标题的精简。',
+  '',
+  '【复核相邻条目的原则】',
+  '读上一条、下一条的内容，看新条目放在这两条之间合不合适：职责是否衔接、是否和邻居重复、会不会打断一组连着的规则、有没有先后依赖。只有明显不合适才建议换位置；拿不准就当作合适。'
+].join('\n');
+
+const PST_STITCH_TASK_VAR = [
+  '【本步任务】判断下面这个条目要不要改成变量写法。',
+  '变量写法：条目本身改成 {{setvar::变量名::原内容}}（只设置、不直接输出），再由尾部的「获取变量」条目用 {{getvar::变量名}} 统一输出。',
   '输出：只输出一个 JSON，不要任何解释：{"use":true,"name":"变量名","why":"一句话理由"}  不适合时 {"use":false,"why":"一句话理由"}'
+].join('\n');
+const PST_STITCH_TASK_PLACE = [
+  '【本步任务】只根据标题，给要缝进来的这一个条目，在主体预设里选一个最合适的条目，放在它的下面。',
+  '输出：只输出一个 JSON，不要任何解释：{"after":12,"why":"一句话理由","get_after":30}',
+  'after 是主体预设条目的编号（放在它下面；0 表示放到最顶部）；get_after 只在用户消息里说“需要”时才给，表示为新建的「get变量获取」条目选的位置（放在它下面）。'
+].join('\n');
+const PST_STITCH_TASK_CHECK = [
+  '【本步任务】下面给出要缝入的条目内容，以及它预定位置的上一条、下一条的内容。判断放在这两条之间是否合适。',
+  '输出：只输出一个 JSON，不要任何解释：合适时 {"fit":true,"why":"一句话理由"}；不合适时 {"fit":false,"after":编号,"why":"一句话理由"}。',
+  'after 是你建议改放到的主体预设条目编号（放在它下面；0 表示最顶部），编号以用户消息里的目录为准。'
 ].join('\n');
 
 function pstAiProfiles() {
@@ -3598,21 +3690,7 @@ function pstAddPanel() {
         '<div class="pst-ext-note" id="pst_upd_status"></div>' +
         '<div class="pst-ext-note pst-upd-fail" id="pst_upd_fail" style="display:none"></div>' +
         '<hr class="sysHR">' +
-        '<label class="checkbox_label" for="pst_ext_ai">' +
-          '<input type="checkbox" id="pst_ext_ai"' + (st.aiEnabled ? ' checked' : '') + '>' +
-          '<span>启用 AI 小助手（条目「✨ AI 帮填」+ 悬浮对话窗口）</span>' +
-        '</label>' +
-        '<div class="pst-ext-note">默认关闭。开启后，你主动使用时，相关条目内容会发给下面所选连接配置对应的模型服务商；小助手只能提出操作，每一步都要你确认，且都能撤销。</div>' +
-        '<div class="pst-ext-note">小助手使用的连接配置（可以和酒馆当前聊天用的不同，比如这里选 flash 模型）：</div>' +
-        '<select id="pst_ext_ai_profile" class="text_pole"></select>' +
-        '<div class="pst-ext-note" id="pst_ext_ai_hint"></div>' +
-        '<div class="pst-ext-note">AI 帮填的默认提示词：</div>' +
-        '<textarea id="pst_ext_ai_prompt" class="text_pole textarea_compact" rows="8"></textarea>' +
-        '<div class="pst-upd-btns">' +
-          '<button type="button" class="menu_button" id="pst_ext_ai_reset">恢复默认提示词</button>' +
-          '<button type="button" class="menu_button" id="pst_ext_ai_test">测试连接</button>' +
-        '</div>' +
-        '<div class="pst-ext-note" id="pst_ext_ai_out"></div>' +
+        '<div class="pst-ext-note">AI 小助手（AI帮填 / AI推荐缝合）的开关、API 连接、提示词，都在缝缝器界面顶部的 ⚙️ 设置里。</div>' +
       '</div>' +
     '</div>';
   host.appendChild(wrap);
@@ -3621,32 +3699,6 @@ function pstAddPanel() {
   wrap.querySelector('#pst_ext_auto').addEventListener('change', function () { pstSettings().autoUpdate = this.checked; pstSave(); if (this.checked) pstAutoUpdate(); });
   wrap.querySelector('#pst_upd_check').addEventListener('click', function () { const f = document.getElementById('pst_upd_fail'); if (f) f.style.display = 'none'; pstCheck(false); });
   wrap.querySelector('#pst_upd_go').addEventListener('click', function () { const f = document.getElementById('pst_upd_fail'); if (f) f.style.display = 'none'; pstUpdate(false); });
-  (function aiPanel() {
-    const sel = wrap.querySelector('#pst_ext_ai_profile'), hint = wrap.querySelector('#pst_ext_ai_hint'), ta = wrap.querySelector('#pst_ext_ai_prompt'), out = wrap.querySelector('#pst_ext_ai_out');
-    const refreshAi = function () { try { if (window.parent.__pstAiRefresh) window.parent.__pstAiRefresh(); } catch (e) {} };
-    function fillProfiles() {
-      const cur = pstSettings().aiProfile || '', ps = pstAiProfiles(), ctx = pstCtx();
-      sel.innerHTML = '';
-      const o0 = document.createElement('option'); o0.value = ''; o0.textContent = '跟随酒馆当前连接'; sel.appendChild(o0);
-      ps.forEach(function (p) { const o = document.createElement('option'); o.value = p.id; o.textContent = (p.name || p.id) + (p.model ? ' · ' + p.model : ''); sel.appendChild(o); });
-      sel.value = ps.some(function (p) { return p.id === cur; }) ? cur : '';
-      hint.textContent = !(ctx && ctx.ConnectionManagerRequestService) ? '⚠ 没有找到酒馆的「连接管理器」：请升级酒馆，并在扩展里启用 Connection Profiles（连接配置）。'
-        : (!ps.length ? '还没有保存的连接配置：去酒馆「API 连接」点保存图标存一个（比如 flash 模型），再回来选。' : '');
-    }
-    fillProfiles();
-    sel.addEventListener('focus', fillProfiles); sel.addEventListener('mousedown', fillProfiles);
-    wrap.querySelector('.inline-drawer-toggle').addEventListener('click', function () { setTimeout(fillProfiles, 50); });
-    sel.addEventListener('change', function () { pstSettings().aiProfile = sel.value; pstSave(); });
-    ta.value = pstSettings().fillPrompt || PST_FILL_DEFAULT;
-    ta.addEventListener('change', function () { const v = ta.value.trim(); pstSettings().fillPrompt = (!v || v === PST_FILL_DEFAULT) ? '' : v; pstSave(); });
-    wrap.querySelector('#pst_ext_ai_reset').addEventListener('click', function () { pstSettings().fillPrompt = ''; ta.value = PST_FILL_DEFAULT; pstSave(); });
-    wrap.querySelector('#pst_ext_ai').addEventListener('change', function () { pstSettings().aiEnabled = this.checked; pstSave(); refreshAi(); });
-    wrap.querySelector('#pst_ext_ai_test').addEventListener('click', async function () {
-      out.textContent = '测试中…';
-      try { const t = await pstCallAI([{ role: 'user', content: '请只回复两个字母：OK' }], 64); out.textContent = '✓ 连接正常，模型回复：' + t.trim().slice(0, 60); }
-      catch (e) { out.textContent = '✗ ' + (e && e.message || e); }
-    });
-  })();
   pstManifest().then(function (m) { const el = document.getElementById('pst_upd_status'); if (el && !el.innerHTML) el.textContent = '当前版本 v' + (m.version || '?'); });
   return true;
 }
