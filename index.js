@@ -14,7 +14,7 @@ function pstStart() {
   /* =========================================================
      0. 小工具
      ========================================================= */
-  var VER = 'v2.51';
+  var VER = 'v2.52';
   var PAL = ['#7aa2ff', '#4fd1a5', '#ffb454', '#ff7a90', '#c58bff', '#4fd1e8', '#e6d35a', '#ff8f5a'];   /* 分组颜色：每个组一种，方便一眼区分 */
   var MEM = {};   /* 浏览器不让存时的内存兜底 */
   function lsGet(k, d) { try { var v = P.localStorage.getItem('pst_' + k); return v == null ? (k in MEM ? MEM[k] : d) : JSON.parse(v); } catch (e) { return k in MEM ? MEM[k] : d; } }
@@ -277,6 +277,9 @@ function pstStart() {
     draw();
     box.style.maxHeight = 'none'; box.style.flex = '1 1 auto'; box.style.minHeight = '0';
     var dd = dialog('设置', '', [{ text: '好', primary: true }], box); dd.classList.add('pst-fulld');
+    var hh = dd.querySelector('h3'); hh.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 10px';
+    hh.appendChild(h('button', { class: 'pst-ib', html: SVG.close, title: '关闭', onclick: function () { dd.remove(); } }));
+    var rw = dd.querySelector('.pst-dr'); if (rw) rw.style.display = 'none';
   }
 
   /* =========================================================
@@ -2973,17 +2976,18 @@ function pstStart() {
     '你只能操作预设本身（条目、正则、脚本）。设置界面里的任何选项、变量模板、API 配置、条目的屏蔽（🚫）按钮，你都没有权限，也不要提议去改。',
     '操作单仍放在回复最后的 <ops>…</ops> 里，内容很长时也要保证 JSON 完整。'
   ].join('\n');
-  var GABA_SVG = '<svg viewBox="5 4 54 54" width="52" height="52" aria-hidden="true">' +
+  var GABA_SVG = '<svg viewBox="5 4 54 54" width="42" height="42" aria-hidden="true">' +
     '<path d="M32 22 C31 13 35 6 42 7 C48 8 48 15 43 16 C39 17 38 12 41 11.5" fill="none" stroke="#2f9e4c" stroke-width="3.2" stroke-linecap="round"/>' +
     '<ellipse cx="26" cy="15" rx="4.2" ry="2.3" fill="#4cc463" transform="rotate(30 26 15)"/><path d="M31 19 L27 16" stroke="#2f9e4c" stroke-width="2" stroke-linecap="round"/>' +
     '<path d="M8 44 C8 30 19 21 32 21 C45 21 56 30 56 44 C56 53 46 57 32 57 C18 57 8 53 8 44 Z" fill="#d9c8f5" stroke="#2a2233" stroke-width="2.2"/>' +
-    '<path d="M18 36 L26 38.5" stroke="#2a2233" stroke-width="2.4" stroke-linecap="round"/><path d="M46 36 L38 38.5" stroke="#2a2233" stroke-width="2.4" stroke-linecap="round"/>' +
-    '<path d="M20 42 Q23 40 26 42" fill="none" stroke="#2a2233" stroke-width="2.6" stroke-linecap="round"/><path d="M38 42 Q41 40 44 42" fill="none" stroke="#2a2233" stroke-width="2.6" stroke-linecap="round"/>' +
-    '<ellipse cx="17" cy="47" rx="4" ry="2.4" fill="#ff9db0" opacity=".8"/><ellipse cx="47" cy="47" rx="4" ry="2.4" fill="#ff9db0" opacity=".8"/>' +
-    '<path d="M28 49 Q32 47 36 49" fill="none" stroke="#2a2233" stroke-width="2.2" stroke-linecap="round"/>' +
+    '<path d="M16 34.5 L26 37" stroke="#2a2233" stroke-width="2.4" stroke-linecap="round"/><path d="M48 34.5 L38 37" stroke="#2a2233" stroke-width="2.4" stroke-linecap="round"/>' +
+    '<ellipse cx="22" cy="43" rx="3.6" ry="4.4" fill="#2a2233"/><ellipse cx="42" cy="43" rx="3.6" ry="4.4" fill="#2a2233"/>' +
+    '<circle cx="23.2" cy="41.4" r="1.4" fill="#fff"/><circle cx="43.2" cy="41.4" r="1.4" fill="#fff"/>' +
+    '<ellipse cx="14.5" cy="50" rx="3.6" ry="2.2" fill="#ff9db0" opacity=".85"/><ellipse cx="49.5" cy="50" rx="3.6" ry="2.2" fill="#ff9db0" opacity=".85"/>' +
+    '<path d="M29 51.5 Q32 49.5 35 51.5" fill="none" stroke="#2a2233" stroke-width="2.2" stroke-linecap="round"/>' +
     '<path d="M50 26 l3 -3 M53 29 l4 -1" stroke="#ff6b81" stroke-width="2" stroke-linecap="round"/></svg>';
   var AI_CSS = [
-    '#pst-root .pst-aifab{position:absolute;right:14px;bottom:calc(96px + env(safe-area-inset-bottom));width:58px;height:58px;border-radius:50%;background:#fff4c2 !important;background-image:none !important;color:#2a2233;font-size:24px;display:none;align-items:center;justify-content:center;border:3px solid #ffffff !important;box-shadow:0 0 0 3px #ff7a59,0 0 0 5px #fff,0 4px 14px rgba(0,0,0,.55) !important;z-index:5;touch-action:none;padding:0;opacity:1 !important;filter:none !important;overflow:visible}',
+    '#pst-root .pst-aifab{position:absolute;right:14px;bottom:calc(96px + env(safe-area-inset-bottom));width:46px;height:46px;border-radius:50%;background:#fff4c2 !important;background-image:none !important;color:#2a2233;font-size:24px;display:none;align-items:center;justify-content:center;border:2px solid #ffffff !important;box-shadow:0 0 0 2px #ff7a59,0 0 0 3px #fff,0 4px 14px rgba(0,0,0,.55) !important;z-index:5;touch-action:none;padding:0;opacity:1 !important;filter:none !important;overflow:visible}',
     '#pst-root .pst-aifab svg{display:block;pointer-events:none}',
     '#pst-root .pst-aifab.on{display:flex}',
     '#pst-root .pst-aip.on~.pst-aifab{display:none!important}',
@@ -3788,7 +3792,7 @@ function pstStart() {
       } else if (m.undo) {
         b.appendChild(h('div', { class: 'aib s', text: m.text }));
         b.appendChild(h('button', { class: 'pst-gb', style: 'align-self:center;height:32px;font-size:13px', text: m.undo.done ? '（这一批已撤销）' : '↩ 撤销这一批（' + m.undo.n + ' 步）', onclick: function () { aiUndoBatch(m.undo); } }));
-      } else b.appendChild(h('div', { class: 'aib s', text: m.text }));
+      } else b.appendChild(h('div', { class: 'aib s', style: /【我能干什么】/.test(m.text) ? 'text-align:left;white-space:pre-wrap;align-self:stretch;max-width:none' : '', text: m.text }));
     });
     if (AI.busy) b.appendChild(h('div', { class: 'aib s', text: '小嘎巴思考中…（哼，别催）' }));
     else if (AI.queue) b.appendChild(aiOpCard());
@@ -4010,9 +4014,10 @@ function pstStart() {
     ROOT.appendChild(AI.panel); ROOT.appendChild(AI.fab);
   }
   function aiGreet() {
-    AI.msgs.unshift({ role: 'sys', text: S && S.mode === 'write'
-      ? '哼，小嘎巴来了。这是你自己的预设，我全都看得到——想写条目、排顺序、删东西、写正则脚本，甚至让我从头写一整套，说就是了。点上面「🔒 每步确认」授权的话我就直接动手，不然每步都得你点头。改坏了？顶部 ↶ 一步步撤，才不是我的错呢。'
-      : '哼，小嘎巴来了。默认我只看得到条目目录；点「📎 读取范围」勾选条目或整个分组，我才能读正文。每一步改动都要你确认，都能撤销……才不是怕你怪我。' });
+    var wr = S && S.mode === 'write';
+    AI.msgs.unshift({ role: 'sys', text: wr
+      ? '哼，小嘎巴来了。别误会，不是特意来帮你的。\n\n【我能干什么】（写预设界面，权限最高）\n• 写：你说要什么条目，我就写；也能从头生成一整套完整预设\n• 改：改写内容、重命名、改身份、开关条目\n• 排：合理排序、移动条目\n• 增删：新增条目、删除你点名的条目\n• 正则和脚本：自动新建、取名字、填好内容，也能改、能删\n• 答疑：预设怎么写、变量怎么用，都可以问（会参考你选的世界书知识库）\n\n【规矩】\n• 所有条目内容我都看得到，被你 🚫 屏蔽的只能看标题\n• 设置界面、🚫 屏蔽按钮我碰不了\n• 默认每一步要你确认；点上面「🔒 每步确认」授权后我直接动手\n• 改错了：顶部 ↶ 一步步撤，对话里还有「撤销这一批」\n\n……说吧，想让我干嘛？'
+      : '哼，小嘎巴来了。别误会，不是特意来帮你的。\n\n【我能干什么】\n• 读：默认只看条目目录；点「📎 读取范围」勾选条目或分组，我才能读正文\n• 改：改写条目内容、重命名、移动位置、开关、改身份\n• 荐：告诉你缝进来的条目放哪里合适，说清理由\n• 增删：新增、删除条目（删除要你明确说）\n• 答疑：预设写法、变量怎么用（会参考你选的世界书知识库）\n• 想让我写正则、脚本、整套预设？去「✍️ 写预设」界面，那里我权限更大\n\n【规矩】\n• 每一步改动都要你点确认才执行\n• 改错了顶部 ↶ 能撤销\n\n……才不是怕你怪我，问吧。' });
   }
   function aiReset() {
     if (AI.ctrl) { try { AI.ctrl.abort(); } catch (e) {} }
