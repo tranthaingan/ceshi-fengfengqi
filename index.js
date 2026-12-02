@@ -14,7 +14,7 @@ function pstStart() {
   /* =========================================================
      0. 小工具
      ========================================================= */
-  var VER = 'v2.54';
+  var VER = 'v2.55';
   var PAL = ['#7aa2ff', '#4fd1a5', '#ffb454', '#ff7a90', '#c58bff', '#4fd1e8', '#e6d35a', '#ff8f5a'];   /* 分组颜色：每个组一种，方便一眼区分 */
   var MEM = {};   /* 浏览器不让存时的内存兜底 */
   function lsGet(k, d) { try { var v = P.localStorage.getItem('pst_' + k); return v == null ? (k in MEM ? MEM[k] : d) : JSON.parse(v); } catch (e) { return k in MEM ? MEM[k] : d; } }
@@ -3993,7 +3993,7 @@ function pstStart() {
       AI.input.value = ta.value; AI.big = null; ov.remove();
       if (send && ta.value.trim()) aiSend();
     };
-    var box = h('div', { style: 'position:absolute;left:4%;right:4%;top:8%;height:min(44%,360px);background:var(--bg);border:2px solid var(--ac);border-radius:16px;padding:12px;display:flex;flex-direction:column;gap:10px;box-sizing:border-box;box-shadow:0 10px 40px rgba(0,0,0,.6)' }, [
+    var box = h('div', { style: 'position:absolute;left:4%;right:4%;top:190px;height:340px;max-height:calc(100% - 190px - 36%);background:var(--bg);border:2px solid var(--ac);border-radius:16px;padding:12px;display:flex;flex-direction:column;gap:10px;box-sizing:border-box;box-shadow:0 10px 40px rgba(0,0,0,.6)' }, [
       ta, h('div', { style: 'display:flex;gap:8px;justify-content:flex-end' }, [
         h('button', { class: 'pst-gb', text: '取消', onclick: function () { close(false); } }),
         h('button', { class: 'pst-pb', text: '发送', onclick: function () { close(true); } })])]);
