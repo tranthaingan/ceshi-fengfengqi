@@ -14,7 +14,7 @@ function pstStart() {
   /* =========================================================
      0. 小工具
      ========================================================= */
-  var VER = 'v2.53';
+  var VER = 'v2.54';
   var PAL = ['#7aa2ff', '#4fd1a5', '#ffb454', '#ff7a90', '#c58bff', '#4fd1e8', '#e6d35a', '#ff8f5a'];   /* 分组颜色：每个组一种，方便一眼区分 */
   var MEM = {};   /* 浏览器不让存时的内存兜底 */
   function lsGet(k, d) { try { var v = P.localStorage.getItem('pst_' + k); return v == null ? (k in MEM ? MEM[k] : d) : JSON.parse(v); } catch (e) { return k in MEM ? MEM[k] : d; } }
@@ -3986,18 +3986,20 @@ function pstStart() {
     draw();
   }
   function aiBigInput() {
+    if (AI.big) return;
     var ta = h('textarea', { class: 'pst-ta', style: 'flex:1;min-height:0;width:100%;resize:none;font-size:15px;line-height:1.6', placeholder: '想对小嘎巴说什么，慢慢写…' });
     ta.value = AI.input.value;
     var close = function (send) {
       AI.input.value = ta.value; AI.big = null; ov.remove();
-      if (send) aiSend(); else AI.input.focus();
+      if (send && ta.value.trim()) aiSend();
     };
-    var ov = h('div', { style: 'position:fixed;left:0;right:0;top:0;bottom:0;z-index:30;background:var(--bg);display:flex;flex-direction:column;gap:10px;padding:calc(12px + env(safe-area-inset-top)) 14px 12px;box-sizing:border-box' }, [
-      h('div', { style: 'display:flex;align-items:center;gap:8px' }, [h('div', { style: 'flex:1;font-weight:700;font-size:16px', text: '🌱 对小嘎巴说' }),
-        h('button', { class: 'pst-gb', text: '收起', onclick: function () { close(false); } }),
-        h('button', { class: 'pst-pb', text: '发送', onclick: function () { close(true); } })]),
-      ta]);
-    AI.big = ov; ROOT.appendChild(ov); if (AI.vvFit) AI.vvFit();
+    var box = h('div', { style: 'position:absolute;left:4%;right:4%;top:8%;height:min(44%,360px);background:var(--bg);border:2px solid var(--ac);border-radius:16px;padding:12px;display:flex;flex-direction:column;gap:10px;box-sizing:border-box;box-shadow:0 10px 40px rgba(0,0,0,.6)' }, [
+      ta, h('div', { style: 'display:flex;gap:8px;justify-content:flex-end' }, [
+        h('button', { class: 'pst-gb', text: '取消', onclick: function () { close(false); } }),
+        h('button', { class: 'pst-pb', text: '发送', onclick: function () { close(true); } })])]);
+    var ov = h('div', { style: 'position:fixed;left:0;right:0;top:0;bottom:0;z-index:30;background:rgba(0,0,0,.45)' }, [box]);
+    ov.addEventListener('pointerdown', function (e) { if (e.target === ov) close(false); });
+    AI.big = ov; ROOT.appendChild(ov);
     setTimeout(function () { try { ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); } catch (e) {} }, 50);
   }
   function aiBuild() {
@@ -4028,7 +4030,8 @@ function pstStart() {
     };
     if (P.visualViewport) { P.visualViewport.addEventListener('resize', vvFit); P.visualViewport.addEventListener('scroll', vvFit); }
     AI.vvFit = vvFit;
-    AI.input.addEventListener('focus', function () { setTimeout(vvFit, 250); setTimeout(vvFit, 600); });
+    AI.input.addEventListener('focus', function () { AI.input.blur(); aiBigInput(); });
+    AI.input.setAttribute('inputmode', 'none');
     AI.fab = h('button', { class: 'pst-aifab', html: GABA_SVG, title: '小嘎巴（可拖动）' });
     var sx = 0, sy = 0, ox = 0, oy = 0, mv = false;
     AI.fab.addEventListener('pointerdown', function (e) { sx = e.clientX; sy = e.clientY; var r = AI.fab.getBoundingClientRect(); ox = r.left; oy = r.top; mv = false; try { AI.fab.setPointerCapture(e.pointerId); } catch (x) {} });
