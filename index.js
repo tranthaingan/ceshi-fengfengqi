@@ -4,7 +4,7 @@
    原生预设列表里的分组、⋯ 菜单、未连接🔗 等功能也随之生效。 */
 
 const PST_EXT = 'fengfengqi';
-const PST_DEFAULTS = { enabled: true, autoUpdate: true, notify: true, skipSha: '', aiEnabled: false, aiProfile: '', aiCustom: null, aiKb: [], chatPrompt: '', fillPrompt: '', stitchPrompt: '', varTpls: null };
+const PST_DEFAULTS = { enabled: true, autoUpdate: true, notify: true, skipSha: '', aiEnabled: false, aiAutoRun: true, aiProfile: '', aiCustom: null, aiKb: [], chatPrompt: '', fillPrompt: '', stitchPrompt: '', varTpls: null };
 
 function pstStart() {
   'use strict';
@@ -14,7 +14,7 @@ function pstStart() {
   /* =========================================================
      0. 小工具
      ========================================================= */
-  var VER = 'v2.55';
+  var VER = 'v2.56';
   var PAL = ['#7aa2ff', '#4fd1a5', '#ffb454', '#ff7a90', '#c58bff', '#4fd1e8', '#e6d35a', '#ff8f5a'];   /* 分组颜色：每个组一种，方便一眼区分 */
   var MEM = {};   /* 浏览器不让存时的内存兜底 */
   function lsGet(k, d) { try { var v = P.localStorage.getItem('pst_' + k); return v == null ? (k in MEM ? MEM[k] : d) : JSON.parse(v); } catch (e) { return k in MEM ? MEM[k] : d; } }
@@ -2947,7 +2947,7 @@ function pstStart() {
   var AI_SYS = [
     '你是「缝缝器」里的预设小助手「小嘎巴」，帮用户整理 SillyTavern 的提示词预设（一个由许多条目组成的列表）。人设和说话风格见最后的「补充要求 / 人设」。',
     '【你能看到什么】用户每条消息会附上「预设目录」，条目用编号 #n 指代。只有标注「已授权全文」的条目你才看得到正文；没给正文就不要猜内容，需要时用 request_read 申请。',
-    '【你不能直接改动预设】想执行改动，请在回复最后输出一个 <ops>JSON 数组</ops>。缝缝器会一步一步让用户确认后才执行。一次最多 6 步，每步都要写 why（一句话理由）。',
+    '【你不能直接改动预设】想执行改动，请在回复最后输出一个 <ops>JSON 数组</ops>。缝缝器会按用户的设置直接执行或让用户逐步确认。用户在对话里提出的要求就是同意，不要反复追问「要不要做」，直接给 ops。一次最多 6 步，每步都要写 why（一句话理由）。',
     '【可用操作（只有这些）】',
     '{"op":"move","id":5,"after":2,"why":""}  把 #5 放到 #2 之后；也可用 "before":2（放到之前），或 "to":"top" / "to":"bottom"',
     '{"op":"rewrite","id":5,"content":"完整新内容","why":""}  只能改已授权全文的条目或空条目；必须原样保留变量与宏（如 {{getvar::x}}、{{setvar::x::y}}、{{user}}）、成对的尖括号标签、角色与原有格式，除非用户明确要求改动',
@@ -2963,7 +2963,7 @@ function pstStart() {
   ].join('\n');
   var AI_SYS_WRITE = [
     '【写预设模式（权限更高）】这是用户自己从空白开始写的预设。你能看到所有条目的全文（被用户屏蔽的除外），不需要 request_read。',
-    '你可以直接新增、改写、重命名、删除、开关、排序条目；可以一次给很多步（最多 80 步），比如按用户要求从头生成一整套完整预设。',
+    '你可以直接新增、改写、重命名、删除、开关、排序条目，也可以改条目的身份（role：system / user / assistant，开头结尾的条目常按需要改成 user 或 assistant）；可以一次给很多步（最多 80 步），比如按用户要求从头生成一整套完整预设。',
     '系统占位条目（世界书、用户人设、角色描述、情景、对话示例、聊天记录等）没有正文、不能删除，但可以移动；新写的条目要按合理顺序放在它们前后。',
     '连续新增多条时：给每个 add 一个 "key"（比如 "k1"），后面的操作可以用 "after":"k1" 或 "id":"k1" 指向刚新增的那条；"after":0 表示放到最前。',
     '你还能写正则和脚本（随预设一起保存）。目录后面附有现有正则 R1、R2… 和脚本 S1、S2…：',
@@ -3013,6 +3013,7 @@ function pstStart() {
   ].join('');
   CSS += AI_CSS;
 
+  function aiAuto() { return pstSettings().aiAutoRun !== false; }
   function aiOn() { return pstSettings().aiEnabled === true; }
   function aiFillPrompt() { return String(pstSettings().fillPrompt || '').trim() || PST_FILL_DEFAULT; }
   function aiNum(v) { var n = parseInt(String(v == null ? '' : v).replace(/[^\d]/g, ''), 10); return isNaN(n) ? 0 : n; }
@@ -3216,7 +3217,11 @@ function pstStart() {
         try { if (P.__pstAiRefresh) P.__pstAiRefresh(); } catch (e) {}
         draw();
       }));
-      wrap.appendChild(setNote('默认关闭。开启后才能用「AI帮填」「AI推荐缝合」和悬浮对话窗口。你主动使用时，相关条目内容会发给下面所选 API 对应的模型服务商；每一步改动都要你确认，都能撤销。'));
+      wrap.appendChild(setNote('默认关闭。开启后才能用「AI帮填」「AI推荐缝合」和悬浮对话窗口。你主动使用时，相关条目内容会发给下面所选 API 对应的模型服务商；可在下面选择小嘎巴的操作是否直接执行；所有改动都能撤销。'));
+      wrap.appendChild(setRow('让小嘎巴直接动手（不再逐步确认）', st.aiAutoRun !== false, function () {
+        pstSettings().aiAutoRun = !aiAuto(); pstSave(); try { if (P.__pstAiRefresh) P.__pstAiRefresh(); } catch (e) {} draw();
+      }));
+      wrap.appendChild(setNote('开启（默认）：你在对话里说让它干什么，它就直接改预设条目、身份（system/user/assistant）、排序、正则和脚本，不再弹确认；🚫 屏蔽按钮和设置界面它碰不了。每一步都有撤销（顶部 ↶，对话里也能「撤销这一批」）。关闭：它先列出操作单，你逐步确认。'));
       wrap.appendChild(label('API'));
       var sel = h('select', { style: 'width:100%;height:44px;padding:0 12px;border-radius:10px;border:1px solid var(--bd2);background:var(--bg);color:var(--tx);font-size:15px' });
       var ps = pstAiProfiles(), cur = st.aiProfile || '', ctx = stCtx();
@@ -3920,12 +3925,12 @@ function pstStart() {
       var raw = await pstCallAI(msgs, wrM ? 12000 : 4096, ctrl.signal);
       if (AI.forS !== sess) return;
       AI.newKeys = {};
-      var pr = aiParse(raw), m = { role: 'assistant', text: pr.text || (pr.ops.length ? '' : aiClean(raw)), ops: pr.ops, auto: wrM && AI.auth };
+      var pr = aiParse(raw), m = { role: 'assistant', text: pr.text || (pr.ops.length ? '' : aiClean(raw)), ops: pr.ops, auto: aiAuto() };
       if (pr.ops.length) m.planText = pr.ops.map(function (o, i) { return (i + 1) + '. ' + aiPlan(o).text; }).join('\n');
       AI.msgs.push(m);
       if (pr.err) AI.msgs.push({ role: 'sys', text: '⚠ ' + pr.err });
       if (pr.ops.length) AI.queue = { ops: pr.ops, i: 0 };
-      if (pr.ops.length && wrM && AI.auth) { AI.busy = false; aiRunAll(); }
+      if (pr.ops.length && aiAuto()) { AI.busy = false; aiRunAll(); }
     } catch (e) {
       if (AI.forS !== sess) return;
       AI.msgs.push({ role: 'sys', text: ctrl.signal.aborted ? '已停止。' : '出错：' + (e && e.message || e) });
@@ -4010,11 +4015,7 @@ function pstStart() {
     AI.expBtn = h('button', { class: 'pst-ib', text: '⤢', title: '展开输入框', style: 'flex:none;width:44px;height:44px;font-size:18px', onclick: aiBigInput });
     AI.sendBtn = h('button', { class: 'pst-pb', text: '发送', onclick: function () { if (AI.busy) { if (AI.ctrl) AI.ctrl.abort(); } else aiSend(); } });
     AI.scopeBtn = h('button', { class: 'pst-gb', style: 'height:34px;padding:0 10px;font-size:13px', text: '📎 读取范围（0）', onclick: aiScopeDialog });
-    AI.authBtn = h('button', { class: 'pst-gb', style: 'height:34px;padding:0 10px;font-size:13px;display:none', text: '🔒 每步确认', onclick: function () {
-      if (AI.auth) { AI.auth = false; aiRender(); toast('已收回授权：之后每一步都要你确认'); return; }
-      dialog('授权小嘎巴直接改这个预设？', '授权后，小嘎巴提出的操作（新增、改写、删除、排序、写正则和脚本）会直接执行，不再逐步问你。每一步都能用顶部 ↶ 单独撤销，对话里也能一键撤销整批。只在写预设界面有效，离开或清空对话后自动收回。', [
-        { text: '取消' }, { text: '授权', primary: true, fn: function () { AI.auth = true; aiRender(); } }]);
-    } });
+    AI.authBtn = null;
     AI.panel = h('div', { class: 'pst-aip' }, [
       h('div', { class: 'pst-aih' }, [h('div', { class: 'tt', text: '🌱 小嘎巴' }), AI.authBtn, AI.scopeBtn,
         h('button', { class: 'pst-ib', text: '🗑', title: '清空对话', onclick: function () { if (AI.ctrl) AI.ctrl.abort(); AI.msgs = []; AI.queue = null; AI.auth = false; aiGreet(); aiRender(); } }),
@@ -4046,7 +4047,7 @@ function pstStart() {
   function aiGreet() {
     var wr = S && S.mode === 'write';
     AI.msgs.unshift({ role: 'sys', text: wr
-      ? '哼，小嘎巴来了。别误会，不是特意来帮你的。\n\n【我能干什么】（写预设界面，权限最高）\n• 写：你说要什么条目，我就写；也能从头生成一整套完整预设\n• 改：改写内容、重命名、改身份、开关条目\n• 排：合理排序、移动条目\n• 增删：新增条目、删除你点名的条目\n• 正则和脚本：自动新建、取名字、填好内容，也能改、能删\n• 答疑：预设怎么写、变量怎么用，都可以问（会参考你选的世界书知识库）\n\n【规矩】\n• 所有条目内容我都看得到，被你 🚫 屏蔽的只能看标题\n• 设置界面、🚫 屏蔽按钮我碰不了\n• 默认每一步要你确认；点上面「🔒 每步确认」授权后我直接动手\n• 改错了：顶部 ↶ 一步步撤，对话里还有「撤销这一批」\n\n……说吧，想让我干嘛？'
+      ? '哼，小嘎巴来了。别误会，不是特意来帮你的。\n\n【我能干什么】（写预设界面，权限最高）\n• 写：你说要什么条目，我就写；也能从头生成一整套完整预设\n• 改：改写内容、重命名、改身份（system/user/assistant）、开关条目\n• 排：合理排序、移动条目\n• 增删：新增条目、删除你点名的条目\n• 正则和脚本：自动新建、取名字、填好内容，也能改、能删\n• 答疑：预设怎么写、变量怎么用，都可以问（会参考你选的世界书知识库）\n\n【规矩】\n• 所有条目内容我都看得到，被你 🚫 屏蔽的只能看标题\n• 设置界面、🚫 屏蔽按钮我碰不了\n• 你说了要干嘛我就直接干，不再问确认（可在 AI 设置里改成逐步确认）\n• 改错了：顶部 ↶ 一步步撤，对话里还有「撤销这一批」\n\n……说吧，想让我干嘛？'
       : '哼，小嘎巴来了。别误会，不是特意来帮你的。\n\n【我能干什么】\n• 读：默认只看条目目录；点「📎 读取范围」勾选条目或分组，我才能读正文\n• 改：改写条目内容、重命名、移动位置、开关、改身份\n• 荐：告诉你缝进来的条目放哪里合适，说清理由\n• 增删：新增、删除条目（删除要你明确说）\n• 答疑：预设写法、变量怎么用（会参考你选的世界书知识库）\n• 想让我写正则、脚本、整套预设？去「✍️ 写预设」界面，那里我权限更大\n\n【规矩】\n• 每一步改动都要你点确认才执行\n• 改错了顶部 ↶ 能撤销\n\n……才不是怕你怪我，问吧。' });
   }
   function aiReset() {
