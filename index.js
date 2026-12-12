@@ -3209,13 +3209,32 @@ var PST_STITCH_JUDGE = [
   var AI_QT_FRAME = "请帮我搭一份预设的「空框架」。你的活只是建条目、起标题、分区、定开关，所有条目的正文一律留空（add 的 content 写空字符串），提示词内容由我自己以后去填，你一个字都不要替我写进正文。\n先读缝合规则和知识库里的「预设条目分区与命名规范」。如果我还没说清楚要做什么题材或类型的预设，请先用几句话一次问完（题材、要不要成人内容区、要不要状态栏 / 行动选项 / 摘要），我答了你再搭；已经说清楚的就直接搭。\n【框架要有这几个大区（顺序大致如此，按我的题材增减）】\n1 头部区：一个「头部锁」子容器，下面放 3~4 个空的预留条目（只起标题，默认开第一个，其余关闭，具体放什么由我自己决定）；系统加载与身份确认类的条目（身份确认可设为 assistant 身份）；防截断的几个备选档（默认只开一个，其余关闭）。\n2 人设与世界观区：角色塑造、角色灵魂、关系与界线、情绪动态这类条目；酒馆自带的资料位（角色描述、世界书前后、情景、聊天记录等）预设里已经有的就保持，不要新建。\n3 场景与基调区：总体基调（6~9 个互斥档）、场景设定（若干互斥场景档）。\n4 叙事文风区：叙事手法、文风笔法、视角人称（互斥）、推进速度（3~5 档，中间档默认开）。\n5 互动规则区：转述设置、抢话控制、对话占比、字数设置、段落设置、结尾要求。\n6 （仅当我需要成人内容区时才建）一个独立大区，下分词汇、文风、倾向、方式等子容器，同样只起标题。\n7 功能区：状态栏（多个版本，互斥，默认开一个）、行动选项（多个版本）、其他组件，另留几个空位给我自己缝。\n8 尾部区：思维链结束标记、尾部加固的几个备选档。\n【搭法】\n· 三层结构：大区标题（空条目，开启）→ 子容器标题（空条目，开启）→ 具体选项条目（空条目）。互斥组只开一个默认项，其余用 \"enabled\":false 关闭，默认项在名字后加 ●；程度类选项设 3~5 档。\n· 层级符号全库统一：大区用框线包住名字，子容器用另一种连接符，选项只用小符号前缀；同组选项共用同一个图标，同一图标只代表一类含义。\n· 图标和名字请你按我这份预设的题材重新挑、重新起，要贴切、好看、有新意；不要照搬我之前给过你的任何示例的名称、图标和符号写法。\n· 条目很多，请分批给操作单，每批 20~30 个 add，用 key 指向刚建的条目保证顺序，一批末尾写 <next/> 自动接着建，全部建完后再用 group 操作把每个大区分成一个分组。\n· 建完后简单告诉我：一共建了几个条目、几个分组，哪些是默认开启的。";
   var AI_QUICK = [
     { ico: '🗂', name: '进行分组', sub: '按功能把条目归类', text: '请帮我给当前预设的条目做分组：先根据目录按功能归类，先用几行告诉我分组方案（分组名 + 各包含哪些条目），再用分组操作建好分组并把条目归进去。只分组，不改任何条目内容。' },
-    { ico: '🧱', name: '搭预设框架', sub: '先搭空标题再填', text: AI_QT_FRAME },
+    { ico: '🧱', name: '搭预设框架', sub: '勾选类型再搭空标题', pick: aiFramePick },
     { ico: '🔣', name: '检查变量', sub: '变量 / 宏', pick: aiVarPick },
     { ico: '🎛', name: '条目单多选方案', sub: '哪些单选、哪些可多开', editOnly: true, pick: aiSwitchPick },
     { ico: '⚔️', name: '检查条目冲突', sub: '只看已启用的条目', text: '请帮我检查条目之间的提示词冲突，只检查、先不要改。只看已启用的条目，先读写提示词规则，再在读取范围内读取这些条目的正文，逐项核对：1）数值要求矛盾（字数、段落数、句长、人称、视角、时态）；2）同一件事两种相反的要求；3）输出格式或字段清单有两套；4）多条都自称最高优先级；5）同义不同词的术语混用；6）重复表达同一规则。最后给我一份清单：冲突点、涉及哪几个条目、建议保留哪条。我确认后你再动手。' },
     { ico: '🏷', name: '标签检查', sub: 'XML 闭合 / 位置错乱', pick: aiTagPick },
     { ico: '✍️', name: '写条目', sub: '多选条目：填充 / 润色', pick: aiEntryPick }
   ];
+  function aiFramePick() {
+    var m = aiModal('🧱 搭预设框架'), boxes = [];
+    var types = ['头部锁', '系统加载与身份确认', '防截断', '人设与世界观', '总体基调', '场景设定', '叙事手法', '文风笔法', '视角人称', '推进速度', '转述设置', '抢话控制', '对话占比', '字数设置', '段落设置', '结尾要求', 'user 输入', '状态栏', '行动选项', '摘要', '小剧场', '思维链', '尾部加固', '成人内容区'];
+    var g = h('div', { style: 'display:grid;grid-template-columns:1fr 1fr;gap:6px;flex:none' });
+    types.forEach(function (t) {
+      var cb = h('input', { type: 'checkbox' }); boxes.push([cb, t]);
+      g.appendChild(h('label', { style: 'display:flex;gap:6px;align-items:center;padding:3px 0' }, [cb, h('span', { text: t })]));
+    });
+    var all = h('button', { class: 'pst-gb', style: 'flex:none', text: '全选 / 全不选', onclick: function () { var on = boxes.some(function (b) { return !b[0].checked; }); boxes.forEach(function (b) { b[0].checked = on; }); } });
+    var req = h('textarea', { class: 'pst-ta', style: 'width:100%;min-height:110px;flex:none', placeholder: '可不填。题材、基调、图标、颜色、线条样式等，例如：\n|——🧑‍🤝‍🧑 人设构造 🧑‍🤝‍🧑——|\n· —✦角色塑造✦—\n[ 🆔 身份确认 ]' });
+    [all, g, req].forEach(function (n) { m.body.appendChild(n); });
+    aiBtns(m.row, [{ text: '关闭', fn: function () { m.d.remove(); } }, { text: '生成框架', primary: true, fn: function () {
+      var picked = boxes.filter(function (b) { return b[0].checked; }).map(function (b) { return b[1]; }), r = req.value.trim();
+      if (!picked.length) { toast('至少勾选一个类型'); return; }
+      m.d.remove();
+      var how = AI_QT_FRAME.slice(AI_QT_FRAME.indexOf('【搭法】'));
+      aiQuickRun({ ico: '🧱', name: '搭预设框架', text: AI_QT_FRAME.split('\n先读')[0] + '\n先读缝合规则和知识库里的「预设条目分区与命名规范」，然后直接搭，不用再问我。\n【只搭我勾选的这些类型，没勾的不要建】' + picked.join('、') + '。酒馆自带的资料位保持原样，不要新建。\n' + how + '\n· 标题文字控制在 2 到 10 个字（图标和线条符号不算）。' + (r ? '\n【我对题材、命名、图标、颜色、基调、线条的要求（优先于上面的默认写法；我给的线条示例可以照着用）】\n' + r : '') });
+    } }]);
+  }
   function aiVarPick() {
     var m = aiModal('🔣 检查变量');
     var opts = [['变量检查', '请帮我检查变量和宏，只检查、先不要改。先读缝合规则，再在读取范围内读取所有已启用条目的正文，然后逐项核对：1）只 set 没有 get（定义了没人读）；2）有 get 找不到 set（没定义）；3）addvar 之前没有空 setvar 打底；4）同名变量被多处 set 互相覆盖；5）变量名在 set / add / get 之间写得不一致（含全半角、空格）；6）get 出现在 set 之前；7）本地与全局变量（xxxglobalvar）混用；最后列出问题清单，我确认后你再改。'], ['宏检查', '请检查已启用条目里的宏（{{user}}、{{char}}、{{lastUserMessage}}、{{random::}}、{{roll::}}、{{time}} 等）的拼写、参数和花括号。写对的一个字都不要动；只有确实写错的才给操作单，只改出错的那一处，不顺手润色或调整别的内容。拿不准的只列出来问我，不要改。全部正确就直接说没问题。']];
@@ -5518,7 +5537,6 @@ var PST_STITCH_JUDGE = [
     AI.stat = h('div', { style: 'flex:none;padding:6px 12px;font-size:13px;font-weight:700;border-bottom:1px solid var(--bd);text-align:center;color:var(--dim)', text: '' });
     AI.input = h('textarea', { class: 'pst-ta', rows: 1, style: 'flex:1;width:auto;height:44px;min-height:44px;max-height:110px', placeholder: '跟小助手说你想怎么调整…' });
     AI.input.addEventListener('keydown', function (e) { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); aiSend(); } });
-    AI.expBtn = h('button', { class: 'pst-ib', text: '⤢', title: '展开输入框', style: 'flex:none;width:44px;height:44px;font-size:18px', onclick: aiBigInput });
     AI.sendBtn = h('button', { class: 'pst-pb', text: '发送', onclick: function () { if (AI.busy) { if (AI.ctrl) AI.ctrl.abort(); } else aiSend(); } });
     AI.scopeBtn = h('button', { class: 'pst-gb', style: 'height:34px;padding:0 7px;font-size:12px;white-space:nowrap', text: '📎 读取范围（0）', onclick: aiScopeDialog });
     AI.authBtn = null;
@@ -5527,7 +5545,7 @@ var PST_STITCH_JUDGE = [
       h('div', { class: 'pst-aih' }, [h('div', { class: 'tt', text: '🌱 小嘎巴' }), AI.authBtn, AI.scopeBtn, AI.qtBtn,
         h('button', { class: 'pst-ib', text: '🗑', title: '清空对话（点两次）', onclick: function (e) { var bt = e.currentTarget; if (!bt.dataset.sure) { bt.dataset.sure = 1; bt.textContent = '确认?'; setTimeout(function () { delete bt.dataset.sure; bt.textContent = '🗑'; }, 3000); return; } delete bt.dataset.sure; bt.textContent = '🗑'; if (AI.ctrl) AI.ctrl.abort(); AI.msgs = []; AI.rulesSeen = {}; AI.queue = null; AI.busy = false; AI.auth = false; AI.loaded = {}; AI.rsLoaded = {}; AI.stitch = null; AI.wbScope = {}; AI.wbLoaded = {}; AI.kbText = ''; AI.depth = 0; AI.loop = 0; AI.calls = 0; AI.more = false; aiGreet(); aiRender(); } }),
         h('button', { class: 'pst-ib', html: SVG.close, onclick: function () { AI.panel.classList.remove('on'); } })]),
-      AI.stat, AI.box, h('div', { class: 'pst-aif' }, [AI.input, AI.expBtn, AI.sendBtn])]);
+      AI.stat, AI.box, h('div', { class: 'pst-aif' }, [AI.input, AI.sendBtn])]);
     /* 小嘎巴窗口的高度/位置只在打开时算一次，用 top + 像素高度定死。
        它里面的输入框其实不会唤起键盘（点了会转去大输入框），所以根本不需要跟键盘联动；
        以前跟着 visualViewport 走，键盘收起后浏览器约 1 秒才报告最终高度，就出现"变小→突然恢复"的卡顿 */
