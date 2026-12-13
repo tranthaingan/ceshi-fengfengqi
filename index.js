@@ -224,7 +224,7 @@ function pstStart() {
     return h('button', { class: 'pst-pi sq' + (on ? ' on' : ''), style: 'min-height:48px;padding:10px 14px;border-width:1px', onclick: fn }, [h('span', { class: 'ck', text: on ? '✓' : '' }), h('span', { class: 'nm', text: label })]);
   }
   function setNote(text) { return h('div', { class: 'pst-pn', style: 'padding:0', text: text }); }
-  function shUI() { var o = lsGet('shui', null) || {}; return { write: o.write !== false, stitch: o.stitch !== false }; }
+  function shUI() { var o = lsGet('shui', null) || {}; return { edit: o.edit === true, write: o.write !== false, stitch: o.stitch !== false }; }
   var SHUI_OPEN = false;
   function lookSection() {
     var wrap = h('div', { style: 'display:flex;flex-direction:column;gap:10px' });
@@ -240,9 +240,9 @@ function pstStart() {
       wrap.appendChild(role);
       wrap.appendChild(setRow('分组用多种颜色区分（花哨）', gc, function () { lsSet('gcolor', !(lsGet('gcolor', false) === true)); applyTheme(); draw(); }));
       wrap.appendChild(setNote(gc ? '现在每个分组一种颜色。' : '现在是简洁样式：所有分组同一种颜色，底色不透明。'));
-      wrap.appendChild(h('button', { class: 'pst-selb', text: '是否启用屏蔽按钮 ' + (SHUI_OPEN ? '▴' : '▾'), onclick: function () { SHUI_OPEN = !SHUI_OPEN; draw(); } }));
+      wrap.appendChild(h('button', { class: 'pst-pi sq', style: 'min-height:48px;padding:10px 14px;border-width:1px;display:flex;align-items:center;justify-content:space-between', onclick: function () { SHUI_OPEN = !SHUI_OPEN; draw(); } }, [h('span', { text: '是否启用屏蔽按钮' }), h('span', { style: 'font-size:20px', text: SHUI_OPEN ? '▴' : '▾' })]));
       if (SHUI_OPEN) {
-        [['write', '写预设界面'], ['stitch', '预设缝合界面']].forEach(function (t) {
+        [['edit', '当前启用预设界面'], ['write', '写预设界面'], ['stitch', '预设缝合界面']].forEach(function (t) {
           wrap.appendChild(setRow(t[1], shUI()[t[0]], function () { var o = shUI(); o[t[0]] = !o[t[0]]; lsSet('shui', o); draw(); if (S) render(); }));
         });
         wrap.appendChild(setNote('勾选：条目上显示 🚫，新增空条目收进「⋯」。不勾：条目上显示 ＋，屏蔽收进「⋯」。'));
@@ -789,7 +789,7 @@ function pstStart() {
   async function showSetup() {
     S = null; SUBW = {};
     var view = h('div', { class: 'pst-view' }), body = h('div', { class: 'pst-body1' });
-    view.appendChild(h('div', { class: 'pst-hdr' }, [h('div', { class: 'pst-ttl', text: '🧵 预设缝合神器' }), h('button', { class: 'pst-ib', text: '🔄', title: '重新读取预设', onclick: function () { DB = null; showSetup(); } }), h('button', { class: 'pst-ib', text: '💡', title: '缝预设小tips（个人经验也可能有不足之处）', onclick: openTutorial }), themeBtn(), h('button', { class: 'pst-ib', html: SVG.close, onclick: closeApp })]));
+    view.appendChild(h('div', { class: 'pst-hdr' }, [h('div', { class: 'pst-ttl', text: '预设缝缝器 🧵' }), h('button', { class: 'pst-ib', text: '🔄', title: '重新读取预设', onclick: function () { DB = null; showSetup(); } }), h('button', { class: 'pst-ib', text: '💡', title: '缝预设小tips（个人经验也可能有不足之处）', onclick: openTutorial }), themeBtn(), h('button', { class: 'pst-ib', html: SVG.close, onclick: closeApp })]));
     view.appendChild(body); setView(view);
     body.appendChild(h('div', { class: 'pst-sec', text: '正在读取酒馆里的预设…' }));
     if (!DB && warmP) { try { await warmP; } catch (e) {} }
@@ -1012,8 +1012,8 @@ function pstStart() {
       nw.firstChild.value = p.name || ''; bindEditSession(nw.firstChild);
       if (it.ai === 'link' || it.ai === 'ailink') nw.appendChild(h('span', { class: 'pst-aitag', title: it.ai === 'ailink' ? '小嘎巴缝进来的（从别的预设缝过来）' : '从别的预设缝过来的', text: 'AI' }));
       else if (it.ai) nw.appendChild(h('span', { class: 'pst-aitag', title: it.ai === 'gcopy' ? '小嘎巴改写的副本（原条目在它正上方，没被改动；副本默认关闭）' : (it.ai === 'gmod' ? '小嘎巴动过这条（改写 / 重命名 / 改身份 / 开关 / 移动）' : (it.ai === 'gnew' ? '小嘎巴新建的条目' : (it.ai === 'edit' ? 'AI 改过这条（加了变量）' : 'AI 缝合时新建的条目'))), text: 'AI' }));
-      var shOn = !(S.mode === 'write' && shUI().write) && isShield(it);
-      if (shOn) nw.appendChild(h('span', { class: 'pst-aitag pst-shtag', style: it.ai ? '' : 'left:8px', title: '内容已屏蔽：AI 只能看到这条的标题（要取消请到预设缝合入口里）', text: '🚫' }));
+      var shOn = !((S.mode === 'write' || S.mode === 'edit') && shUI()[S.mode]) && isShield(it);
+      if (shOn) nw.appendChild(h('span', { class: 'pst-aitag pst-shtag', style: it.ai ? '' : 'left:8px', title: '内容已屏蔽：AI 只能看到这条的标题（可在「⋯」里取消）', text: '🚫' }));
       var vr = it.ai && AI.ver && AI.ver[p.identifier];
       if (vr) nw.appendChild(h('button', { class: 'pst-vbtn', style: shOn ? 'left:52px' : '', title: vr.cur === 'b' ? '点一下恢复成改动前的样子（再点一下回到改动后）' : '点一下回到改动后的样子（再点一下又恢复成改动前）', text: vr.cur === 'b' ? (vr.a.isNew ? '↶ 关掉' : '↶ 原版') : (vr.a.isNew ? '↷ 打开' : '↷ 改后'), onclick: function (e) { e.stopPropagation(); aiVerFlip(it); } }));
       nw.appendChild(h('button', { class: 'pst-v', html: SVG.chev, onclick: function () {
@@ -1023,7 +1023,7 @@ function pstStart() {
     var top = h('div', { class: 'pst-top' }, [hd, nw]);
     if (!unused) {
       if (S.mode === 'stitch') top.appendChild(h('button', { class: 'pst-ib', text: '🧵', title: '从别的预设缝一条到这条下面', onclick: function () { openSheet(it); } }));
-      else if (S.mode === 'write' && shUI().write) {
+      else if ((S.mode === 'write' || S.mode === 'edit') && shUI()[S.mode]) {
         if (locked) top.appendChild(h('button', { class: 'pst-ib', style: 'visibility:hidden', text: '🚫' }));
         else {
           var shOn = function () { return isShield(it); };
@@ -1045,7 +1045,7 @@ function pstStart() {
           } });
           top.appendChild(sb2);
         }
-      } else top.appendChild(h('button', { class: 'pst-ib', html: SVG.plus, title: '在下面新增空词条', onclick: function () { addBlank(it); } }));
+      } else if (!(S.mode !== 'stitch' && shUI()[S.mode])) top.appendChild(h('button', { class: 'pst-ib', html: SVG.plus, title: '在下面新增空词条', onclick: function () { addBlank(it); } }));
     }
     top.appendChild(h('button', { class: 'pst-ib', html: SVG.more, onclick: function (e) { openMenu(e.currentTarget, it, unused); } }));
     row.appendChild(top);
@@ -1247,7 +1247,7 @@ function pstStart() {
       markDirty(); menu.remove(); render(); toast('已删除');
     }
     if (!unused) {
-      if (S.mode === 'stitch' || S.mode === 'write') {
+      if (S.mode === 'stitch' || S.mode === 'write' || S.mode === 'edit') {
         if (shUI()[S.mode]) item('＋ 新增新词条（放在这条下面）', function () { menu.remove(); addBlank(it); });
         else if (!it.p.marker) item(isShield(it) ? '取消屏蔽' : '🚫 屏蔽（AI 只能看到标题）', function () { setShield(it, !isShield(it)); menu.remove(); render(); });
       }
@@ -5694,7 +5694,7 @@ async function pstRepoUrl(info) {
   const clean = function (u) { u = String(u || '').trim().replace(/\.git$/, ''); return /^https?:\/\//.test(u) && u.indexOf('你的用户名') < 0 ? u : ''; };
   return clean(m.homePage) || clean(info && info.remoteUrl) || clean(PST_REMOTE);
 }
-function pstToast(kind, msg) { try { if (window.toastr && toastr[kind]) { toastr[kind](msg, '缝缝器'); return; } } catch (e) {} console.log('[缝缝器]', msg); }
+function pstToast(kind, msg) { try { if (window.toastr && toastr[kind]) { toastr[kind](msg, '预设缝缝器'); return; } } catch (e) {} console.log('[缝缝器]', msg); }
 function pstStatus(html) { const el = document.getElementById('pst_upd_status'); if (el) el.innerHTML = html; }
 function pstEsc(t) { return String(t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
 
@@ -5754,7 +5754,7 @@ async function pstFallbackNotify() {
   if (!fb || fb.same || !st.notify || st.rawSeen === fb.hash) return;
   st.rawSeen = fb.hash; pstSave();   /* 同一个版本只提醒一次，不会每次打开都弹 */
   const repo = await pstRepoUrl(null);
-  pstPopup('🧵 缝缝器可能有新版本', '酒馆服务器连不上 GitHub，所以自动更新用不了。刚才让浏览器' + (fb.via === 'mirror' ? '通过镜像（可能有最多半天的延迟，仅供参考）' : '直接') + '去看了一下：那边的缝缝器和你本地的不一样，一般就是作者发了新版本。<br><br>怎么更新取决于你的酒馆是怎么用的：<br>• 自己的设备（电脑 / 手机）：让运行酒馆的那台设备能访问 GitHub（开代理或 VPN），再点扩展面板里的「更新」。<br>• 云酒馆 / App 打包的酒馆：服务器不在你手里，请联系提供者，或用他们给的更新 / 安装扩展的方式；也可以到扩展面板删除缝缝器，再用仓库链接重新安装。<br>更新成功后须刷新酒馆。', [
+  pstPopup('预设缝缝器 🧵 可能有新版本', '酒馆服务器连不上 GitHub，所以自动更新用不了。刚才让浏览器' + (fb.via === 'mirror' ? '通过镜像（可能有最多半天的延迟，仅供参考）' : '直接') + '去看了一下：那边的缝缝器和你本地的不一样，一般就是作者发了新版本。<br><br>怎么更新取决于你的酒馆是怎么用的：<br>• 自己的设备（电脑 / 手机）：让运行酒馆的那台设备能访问 GitHub（开代理或 VPN），再点扩展面板里的「更新」。<br>• 云酒馆 / App 打包的酒馆：服务器不在你手里，请联系提供者，或用他们给的更新 / 安装扩展的方式；也可以到扩展面板删除缝缝器，再用仓库链接重新安装。<br>更新成功后须刷新酒馆。', [
     { text: '知道了', primary: true, onClick: function () {} },
     { text: '打开仓库页', onClick: function () { try { window.open(repo || 'https://github.com', '_blank'); } catch (e) {} } }]);
 }
@@ -5875,20 +5875,20 @@ async function pstAutoUpdate() {
   if (st.autoUpdate) {
     const ok = await pstUpdate(true);
     if (!ok) {
-      if (st.notify && st.skipSha !== key) pstPopup('🧵 缝缝器有新版本，但自动更新没成功', '检测到作者发布了新版本，自动更新失败了（可能是网络问题，或者这台设备上的缝缝器文件被改动过）。你可以点「手动更新」再试一次；还不行的话，到扩展面板里删除缝缝器再重新安装。' + notes, [
+      if (st.notify && st.skipSha !== key) pstPopup('预设缝缝器 🧵 有新版本，但自动更新没成功', '检测到作者发布了新版本，自动更新失败了（可能是网络问题，或者这台设备上的缝缝器文件被改动过）。你可以点「手动更新」再试一次；还不行的话，到扩展面板里删除缝缝器再重新安装。' + notes, [
         { text: '手动更新', primary: true, onClick: async function () { if (await pstUpdate(false)) pstPopup('🧵 更新完成', '刷新页面后生效。', [{ text: '立即刷新', primary: true, onClick: function () { location.reload(); } }, { text: '稍后' }]); } },
         { text: '以后再说', onClick: function () {} },
         { text: '不再提示', onClick: skip }]);
       return;
     }
     if (!st.notify || st.skipSha === key) return;
-    pstPopup('🧵 缝缝器已更新到新版本', '新版本已经装好，刷新页面后生效。' + notes, [
+    pstPopup('预设缝缝器 🧵 已更新到新版本', '新版本已经装好，刷新页面后生效。' + notes, [
       { text: '立即刷新', primary: true, onClick: function () { location.reload(); } },
       { text: '稍后', onClick: function () {} },
       { text: '不再提示', onClick: skip }]);
   } else {
     if (!st.notify || st.skipSha === key) return;
-    pstPopup('🧵 缝缝器有新版本', '作者发布了新版本，要现在更新吗？' + notes, [
+    pstPopup('预设缝缝器 🧵 有新版本', '作者发布了新版本，要现在更新吗？' + notes, [
       { text: '立即更新', primary: true, onClick: async function () { if (await pstUpdate(false)) pstPopup('🧵 更新完成', '刷新页面后生效。', [{ text: '立即刷新', primary: true, onClick: function () { location.reload(); } }, { text: '稍后' }]); } },
       { text: '以后再说', onClick: function () {} },
       { text: '不再提示', onClick: skip }]);
@@ -6213,13 +6213,13 @@ function pstAddPanel() {
   wrap.innerHTML =
     '<div class="inline-drawer">' +
       '<div class="inline-drawer-toggle inline-drawer-header">' +
-        '<b>🧵 缝缝器</b>' +
+        '<b>预设缝缝器 🧵</b>' +
         '<div class="inline-drawer-icon fa-solid fa-circle-chevron-down down"></div>' +
       '</div>' +
       '<div class="inline-drawer-content">' +
         '<label class="checkbox_label" for="pst_ext_enabled">' +
           '<input type="checkbox" id="pst_ext_enabled"' + (on ? ' checked' : '') + '>' +
-          '<span>启用缝缝器</span>' +
+          '<span>启用预设缝缝器</span>' +
         '</label>' +
         '<div class="pst-ext-note">当前状态：<span id="pst_ext_state">' + (on ? '已启用' : '已停用') + '</span>。' +
         '取消勾选会立刻关掉：预设页的两个入口、原生列表里的分组/⋯ 菜单/未连接框都会收起，酒馆恢复原样；重新勾选立刻恢复，不用刷新页面。</div>' +
