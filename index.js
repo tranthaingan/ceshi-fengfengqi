@@ -6173,7 +6173,7 @@ var PST_STITCH_JUDGE = [
         if (/\.docx$/i.test(nm)) t = aiDocxText(await aiUnzip(await f.arrayBuffer(), 'word/document.xml'));
         else { t = await f.text(); if (t.indexOf('\u0000') >= 0) { toast('「' + nm + '」不是文本文件，读不了'); continue; } }
         if (!t.trim()) { toast('「' + nm + '」里没有读到文字'); continue; }
-        var cut = t.length > 60000; if (cut) t = t.slice(0, 60000) + '\n…（太长，后面的没读）';
+        var cut = t.length > 400000; if (cut) { t = t.slice(0, 400000) + '\n…（太长，后面的没读）'; toast('「' + nm + '」太长，只读了前 40 万字'); }
         AI.att.push({ k: 'txt', n: nm, text: t, cut: cut });
       } catch (e) { toast('「' + nm + '」读取失败：' + (e && e.message || e)); }
     }
@@ -6224,7 +6224,7 @@ var PST_STITCH_JUDGE = [
       return '\n\n【任务进度（缝缝器替你记的：这个任务前几次调用里，你做过什么、读过什么、执行过什么。你看不到上几次的思考，以这份记录为准；已经做完的步骤不要重做，直接接着做下一步）】\n' + out;
     })();
     var ctx = aiContext() + aiFloorText() + prog + (AI.stitch ? '\n\n' + aiStitchCtx() : '') + (S && S.mode === 'edit' ? '\n\n' + aiWbContext() : ''), hist = AI.msgs.filter(function (m) { return m.role !== 'sys'; }).slice(-30), msgs = [{ role: 'system', content: AI_SYS + '\n\n' + AI_SYS_COPY + '\n\n' + AI_SYS_NOTALK + '\n\n' + AI_SYS_RULES + (aiLoopMax() > 0 ? '\n\n' + AI_SYS_LOOP : '') + (wrM ? '\n\n' + AI_SYS_WRITE : '\n\n' + AI_SYS_EDIT_RS) + (S && S.mode === 'edit' ? '\n\n' + AI_SYS_WB : '') + (AI.stitch ? '\n\n' + AI_SYS_STITCH + '\n\n【缝合规则】\n' + aiPrompt('stitchPrompt') : '') + (AI.rulesSeen.write ? '\n\n【写提示词规则】\n' + aiPrompt('writeRules') : '') + (!AI.stitch && AI.rulesSeen.stitch ? '\n\n【缝合规则】\n' + aiPrompt('stitchPrompt') : '') + (aiKbOn() ? '\n\n' + AI_SYS_KB : '') + '\n\n【补充要求 / 人设（用户可编辑）】\n' + aiPrompt('chatPrompt') }];
-    var attBudget = 80000, imgIdx = -1, hasImg = false;
+    var attBudget = 450000, imgIdx = -1, hasImg = false;
     for (var qi = hist.length - 1; qi >= 0; qi--) if (hist[qi].imgs && hist[qi].imgs.length) { imgIdx = qi; break; }
     var attOf = {};
     for (var qj = hist.length - 1; qj >= 0; qj--) { var at0 = hist[qj].attText; if (at0) { if (attBudget >= at0.length) { attOf[qj] = at0; attBudget -= at0.length; } else attOf[qj] = '（较早上传的文件，内容太长已不再附上：' + (hist[qj].att || []).map(function (a) { return a.n; }).join('、') + '）'; } }
